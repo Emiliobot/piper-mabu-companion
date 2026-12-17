@@ -2,19 +2,19 @@
 #  MABU SETTINGS FILE
 # ==================================================================================
 #  How to use:
-  "chat" (greet and start listening)1. Fill in the values between the quotes on the lines you want to set.
-  "chat" (greet and start listening)2. Save, send this file to the tablet by Bluetooth.
-  "chat" (greet and start listening)3. In the app: gear menu > Import settings file.  Then tap "Delete the file
-  "chat" (greet and start listening)   from the tablet" (it holds your keys).
+#   1. Fill in the values between the quotes on the lines you want to set.
+#   2. Save, send this file to the tablet by Bluetooth.
+#   3. In the app: gear menu > Import settings file.  Then tap "Delete the file
+#      from the tablet" (it holds your keys).
 #
 #  Rules (the file is JSON with comment lines allowed):
-  "chat" (greet and start listening)- Lines starting with # are notes and are ignored.
-  "chat" (greet and start listening)- Every setting line looks like:   "setting_name": "value",
-  "chat" (greet and start listening)  Keep the quotes and the comma at the end of the line.
-  "chat" (greet and start listening)- Leave a value as "" to keep whatever the app already has.
-  "chat" (greet and start listening)- Don't delete the { at the top or the } at the bottom.
-  "chat" (greet and start listening)- Inside a value, don't use a plain " character (use ' instead).
-  "chat" (greet and start listening)- Anything you can't set here can still be changed in the gear menu.
+#   - Lines starting with # are notes and are ignored.
+#   - Every setting line looks like:   "setting_name": "value",
+#     Keep the quotes and the comma at the end of the line.
+#   - Leave a value as "" to keep whatever the app already has.
+#   - Don't delete the { at the top or the } at the bottom.
+#   - Inside a value, don't use a plain " character (use ' instead).
+#   - Anything you can't set here can still be changed in the gear menu.
 # ==================================================================================
 {
 
@@ -38,17 +38,17 @@
   "name": "",
 
 # Who writes her replies:
-  "chat" (greet and start listening)"claude"      = Claude (best personality, paid per use)
-  "chat" (greet and start listening)"groq+claude" = Groq first (free), Claude when Groq is busy or a question needs live info
-  "chat" (greet and start listening)"groq"        = Groq only (free)
+#   "claude"      = Claude (best personality, paid per use)
+#   "groq+claude" = Groq first (free), Claude when Groq is busy or a question needs live info
+#   "groq"        = Groq only (free)
   "brain": "",
 
 # Claude model:  "claude-sonnet-5-5" (default, richer)  |  "claude-haiku-5-5" (fast, ~1/20 the price)
-  "chat" (greet and start listening)|  "claude-opus-5-5" (deepest, ~40x price)
+#   |  "claude-opus-5-5" (deepest, ~40x price)
   "model": "",
 
 # Groq chat model (when the brain uses Groq):  "llama-3.3-70b-versatile" (default)
-  "chat" (greet and start listening)|  "openai/gpt-oss-120b" (smartest)  |  "meta-llama/llama-4-scout-17b-16e-instruct" (fastest)
+#   |  "openai/gpt-oss-120b" (smartest)  |  "meta-llama/llama-4-scout-17b-16e-instruct" (fastest)
   "groq_chat_model": "",
 
 # Her whole personality, in your own words (replaces the preset text). Leave "" to keep.
@@ -61,7 +61,7 @@
   "reply_length": "",
 
 # Let her look things up on the web (small fee per search):  "on"  |  "off"
-  "chat" (greet and start listening)(The News button reads NPR, BBC and AP headlines; it only searches if none can be reached.)
+#   (The News button reads NPR, BBC and AP headlines; it only searches if none can be reached.)
   "web_search": "",
 
 # ---------------- Voice out -------------------------------------------------------
@@ -72,9 +72,9 @@
   "voice_engine": "",
 
 # Google voice tier:
-  "chat" (greet and start listening)"auto"    = Chirp 3 HD while it's free, then WaveNet while that's free, then built-in voice
-  "chat" (greet and start listening)"chirp"   = always Chirp 3 HD (can be billed past the free tier)
-  "chat" (greet and start listening)"wavenet" = always WaveNet   (can be billed past the free tier)
+#   "auto"    = Chirp 3 HD while it's free, then WaveNet while that's free, then built-in voice
+#   "chirp"   = always Chirp 3 HD (can be billed past the free tier)
+#   "wavenet" = always WaveNet   (can be billed past the free tier)
   "google_voice_tier": "",
 
 # Voice names (easier to pick from the dropdowns in settings, with Preview).
@@ -87,24 +87,24 @@
 
 # ---------------- Hearing ---------------------------------------------------------
 # How you talk to her:
-  "chat" (greet and start listening)"ptt"   = tap the cloud each time you want to talk
-  "chat" (greet and start listening)"hands" = hands-free: after she answers she listens again on her own
-  "chat" (greet and start listening)"wake"  = wake word: she listens on the tablet for her name, then hears your request
+#   "ptt"   = tap the cloud each time you want to talk
+#   "hands" = hands-free: after she answers she listens again on her own
+#   "wake"  = wake word: she listens on the tablet for her name, then hears your request
   "conversation": "",
 
 # After she answers, how many seconds she keeps listening for a follow-up:
-  "chat" (greet and start listening)"off"  |  "3"  |  "4"  |  "6" (default)  |  "8"  |  "10"
+#   "off"  |  "3"  |  "4"  |  "6" (default)  |  "8"  |  "10"
   "follow_up_seconds": "",
 
 # How long a pause in your speech ends your turn (longer gives you room to think mid-sentence):
-  "chat" (greet and start listening)"1"  |  "1.25"  |  "1.5" (default)  |  "2"  |  "2.5"      (needs app v1.40 or newer)
+#   "1"  |  "1.25"  |  "1.5" (default)  |  "2"  |  "2.5"      (needs app v1.40 or newer)
   "listen_pause_seconds": "",
 
 # The word she listens for in "wake" mode. Default: "piper"
   "wake_word": "",
 
 # How easily the wake word triggers:  "strict"  |  "normal" (default)  |  "loose"
-  "chat" (greet and start listening)Strict ignores more TV/video chatter but you need to say her name clearly, after a short pause.
+#   Strict ignores more TV/video chatter but you need to say her name clearly, after a short pause.
   "wake_sensitivity": "",
 
 # How the wake word sounds, as ordinary English words, comma separated. The tablet's
@@ -113,9 +113,9 @@
   "wake_sounds_like": "",
 
 # Who turns your speech into text:
-  "chat" (greet and start listening)"auto"   = Google while its 60 free minutes/month last, then Groq
-  "chat" (greet and start listening)"google" = Google only (can be billed past the free minutes)
-  "chat" (greet and start listening)"groq"   = Groq only (Whisper; free daily allowance)
+#   "auto"   = Google while its 60 free minutes/month last, then Groq
+#   "google" = Google only (can be billed past the free minutes)
+#   "groq"   = Groq only (Whisper; free daily allowance)
   "speech_input": "",
 
 # Groq Whisper model:  "whisper-large-v3-turbo" (faster, default)  |  "whisper-large-v3" (most accurate)
@@ -123,8 +123,8 @@
 
 # ---------------- Screen ----------------------------------------------------------
 # Cloud color:  "mood" (shifts with emotion)  |  "175" teal  |  "192" aqua  |  "205" sky blue
-  "chat" (greet and start listening)|  "235" indigo  |  "280" violet  |  "12" coral  |  "42" amber  |  "342" rose
-  "chat" (greet and start listening)(every color still shifts gently with her mood)
+#   |  "235" indigo  |  "280" violet  |  "12" coral  |  "42" amber  |  "342" rose
+#   (every color still shifts gently with her mood)
   "cloud_color": "",
 
 # Show the typing box at the bottom:  "on"  |  "off"
@@ -157,8 +157,8 @@
 
 # Your calendars: private iCal (.ics) addresses, separated by spaces or commas. Read-only.
 # Google: calendar.google.com > Settings (gear) > pick the calendar > "Integrate calendar" >
-  "chat" (greet and start listening)"Secret address in iCal format".  Outlook: Settings > Calendar > Shared calendars > Publish.
-  "chat" (greet and start listening)iCloud: Calendar app > share icon next to the calendar > Public Calendar > copy link.
+#   "Secret address in iCal format".  Outlook: Settings > Calendar > Shared calendars > Publish.
+#   iCloud: Calendar app > share icon next to the calendar > Public Calendar > copy link.
 # Treat these like passwords: anyone with the link can see your calendar.
   "calendar_links": "",
 
@@ -191,7 +191,7 @@
 # (the previous version is kept in Settings\Backups). Changes made while it's off are sent next time.
   "update_server": "",
 # Check the PC for a new app, face page or settings file:
-  "chat" (greet and start listening)"on" at start-up and every 30 minutes  |  "off" only when you tap Check for updates
+#   "on" at start-up and every 30 minutes  |  "off" only when you tap Check for updates
   "auto_update": "",
 
 # ---------------- Movement (needs the latest ESP32 firmware) -----------------------
@@ -205,14 +205,14 @@
   "idle_timeout_seconds": "",
 
 # How far her head and eyes move:  "100" compact (old, centered)  |  "130" natural (default)
-  "chat" (greet and start listening)|  "160" lively  |  "200" wide (big turns; still kept inside the factory's safe limits)
+#   |  "160" lively  |  "200" wide (big turns; still kept inside the factory's safe limits)
   "range_of_motion": "",
 
 # Motion speed:  "100" snappy  |  "150" smooth  |  "200" extra smooth
   "motion_smoothness": "",
 
 # Shortest time between blinks, in milliseconds:
-  "chat" (greet and start listening)"2500" frequent  |  "6000" occasional  |  "12000" rare  |  "60000" almost never
+#   "2500" frequent  |  "6000" occasional  |  "12000" rare  |  "60000" almost never
   "blink_gap_ms": "",
 
 # Blink speed:  "75" quick  |  "100" natural  |  "135" soft
@@ -242,7 +242,7 @@
   "tracking_speed": "",
 
 # When she notices someone:  "none" (just look)  |  "greet" (look and greet)
-  "chat" (greet and start listening)|  "chat" (greet and start listening)
+#   |  "chat" (greet, and now and then start a conversation)
   "when_she_sees_someone": "",
 
 # With "chat" above: she starts a conversation (opening with something she wants to tell you)
