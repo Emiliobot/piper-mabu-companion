@@ -22,7 +22,7 @@ d.textContent+='ERROR: '+msg+' @'+line+':'+col+'\n'+navigator.userAgent+'\n';}ca
 </script>
 <script>
 /* tablet app: keep a copy of the settings outside the WebView and restore it if the WebView lost them (ES5) */
-(function(){ try{ if(!(window.Android && Android.prefGet)) return; var K=['mabu','mabu_tts','mabu_stt','mabu_memory','mabu_hist','mabu_journal','mabu_rem','mabu_found'], last={}, i, v;
+(function(){ try{ if(!(window.Android && Android.prefGet)) return; var K=['mabu','mabu_tts','mabu_stt','mabu_memory','mabu_hist','mabu_journal','mabu_rem','mabu_found','mabu_finds'], last={}, i, v;
   for(i=0;i<K.length;i++){ v=Android.prefGet(K[i]); last[K[i]]=v; if(v && !localStorage.getItem(K[i])) localStorage.setItem(K[i],v); }
   window.__mabuPush=function(){ for(var i=0;i<K.length;i++){ var v=localStorage.getItem(K[i]); if(v!=null && v!==last[K[i]]){ Android.prefSet(K[i],v); last[K[i]]=v; } } };
   setInterval(window.__mabuPush,1500);
@@ -169,6 +169,11 @@ button:active{transform:scale(.92);filter:brightness(1.3);box-shadow:0 0 0 3px r
   <select id="cMemory" style="padding:12px;border-radius:10px;background:#121820;color:var(--fg);border:1px solid #2a333f;width:100%">
     <option value="1">On: she keeps short notes about you and picks up where you left off</option>
     <option value="0">Off: every day starts fresh</option>
+  </select>
+  <label>Things of her own to bring up</label>
+  <select id="cFinds" style="padding:12px;border-radius:10px;background:#121820;color:var(--fg);border:1px solid #2a333f;width:100%">
+    <option value="1">On: each day she picks up a few things to tell you (one small lookup a day)</option>
+    <option value="0">Off</option>
   </select>
   <label>What she remembers (you can edit this)</label>
   <textarea id="cMemText" rows="14" style="padding:12px;border-radius:10px;background:#121820;color:var(--fg);border:1px solid #2a333f;width:100%;font-size:.85rem" placeholder="Nothing yet. She adds notes a couple of minutes after a conversation."></textarea>
@@ -496,7 +501,7 @@ try{ buildCfgTabs(); }catch(e){ try{ plog('error','settings tabs: '+(e&&e.messag
 
 // ---- Back up / Restore (to the PC update server) ----
 // Everything she keeps on the tablet that isn't in the settings file. Settings themselves already live on the PC.
-var BACKUP_KEYS=['mabu_memory','mabu_journal','mabu_rem','mabu_found','mabu_podpos','mabu_lastStation','mabu_tts','mabu_stt','mabu_muted','mabu_hist'];
+var BACKUP_KEYS=['mabu_memory','mabu_finds','mabu_journal','mabu_rem','mabu_found','mabu_podpos','mabu_lastStation','mabu_tts','mabu_stt','mabu_muted','mabu_hist'];
 function bkMsg(t){ var e=E('bkMsg'); if(e) e.textContent=t; }
 function backupToPc(){
   if(!(window.Android && Android.fetchText)){ bkMsg('Back up works in the tablet app (the update server only answers the tablet).'); return; }
@@ -534,7 +539,7 @@ function toggleCfg(){E('cfg').classList.toggle('open'); try{ remRender(); }catch
   if(E('cQuick'))E('cQuick').value=(cfg.quick===false?'0':'1');
   if(E('cZip'))E('cZip').value=cfg.zip||'10001';
   if(E('cUpd'))E('cUpd').value=updBase(); if(E('cAutoUpd'))E('cAutoUpd').value=(cfg.autoUpd===false?'0':'1'); showUpdInfo();
-  if(E('cMemory'))E('cMemory').value=(cfg.memory===false?'0':'1'); if(E('cMemText'))E('cMemText').value=memText();
+  if(E('cMemory'))E('cMemory').value=(cfg.memory===false?'0':'1'); if(E('cFinds'))E('cFinds').value=(cfg.finds===false?'0':'1'); if(E('cMemText'))E('cMemText').value=memText();
   if(E('cNap'))E('cNap').value=String(cfg.napMin!=null?cfg.napMin:15);
   if(E('cNight'))E('cNight').value=(cfg.night?'1':'0'); if(E('cNightStart'))E('cNightStart').value=cfg.nightStart||'23:00'; if(E('cNightEnd'))E('cNightEnd').value=cfg.nightEnd||'07:00';
   if(E('cCal'))E('cCal').value=calLinks().join('\n');
@@ -600,7 +605,7 @@ function saveCfg(){cfg={pause150:1,pause125:1,pauseSwitch:1,haikuSwitch:1,sonnet
   volume:(E('cVol')?+E('cVol').value:curVolume()),
   hideReply:!!(E('cReplyText')&&E('cReplyText').value==='hide'),
   quick:!(E('cQuick')&&E('cQuick').value==='0'), zip:((E('cZip')&&E('cZip').value.trim())||'10001'), updUrl:((E('cUpd')&&E('cUpd').value.trim().replace(/\/+$/,''))||UPD_DEFAULT), autoUpd:!(E('cAutoUpd')&&E('cAutoUpd').value==='0'),
-  memory:!(E('cMemory')&&E('cMemory').value==='0'), napMin:E('cNap')?+E('cNap').value:15, night:!!(E('cNight')&&E('cNight').value==='1'),
+  memory:!(E('cMemory')&&E('cMemory').value==='0'), finds:!(E('cFinds')&&E('cFinds').value==='0'), napMin:E('cNap')?+E('cNap').value:15, night:!!(E('cNight')&&E('cNight').value==='1'),
   nightStart:(E('cNightStart')&&E('cNightStart').value)||'23:00', nightEnd:(E('cNightEnd')&&E('cNightEnd').value)||'07:00', calLinks:(E('cCal')?E('cCal').value.trim():(cfg.calLinks||'')), geo:cfg.geo,
   ttsTier:(E('cTier')&&E('cTier').value)||'auto', sttEngine:(E('cStt')&&E('cStt').value)||'auto',
   capBuffer:(E('cCapBuffer')&&E('cCapBuffer').value!=='')?Math.max(0,parseInt(E('cCapBuffer').value,10)||0):500,
@@ -621,7 +626,7 @@ function saveCfg(){cfg={pause150:1,pause125:1,pauseSwitch:1,haikuSwitch:1,sonnet
 var IMPORT_MAP={claude_api_key:'key',model:'model',esp32_url:'bot',name:'name',personality:'persona',
   additional_instructions:'extraPersona',google_tts_key:'gkey',voice_engine:'voiceEngine',chirp_voice:'chirpVoice',
   wavenet_voice:'wavenetVoice',web_search:'search',cloud_color:'cloudColor',reply_length:'len',movement:'live',
-  idle_motion:'idle',idle_timeout_seconds:'idleTimeout',speech_input:'sttEngine',groq_key:'groqKey',brain:'brain',groq_chat_model:'groqChat',groq_model:'groqModel',wake_sounds_like:'wakeSounds',wake_sensitivity:'wakeSens',follow_up_seconds:'followUp',listen_pause_seconds:'endPause',weather_zip:'zip',update_server:'updUrl',auto_update:'autoUpd',memory:'memory',night_mode:'night',nap_after_minutes:'napMin',night_start:'nightStart',night_end:'nightEnd',calendar_links:'calLinks',quick_buttons:'quick',motion_smoothness:'tempo',range_of_motion:'range',blink_gap_ms:'blinkGap',blink_speed:'blinkSpeed',tracking_speed:'trackSpeed',camera_rotation:'camRot',camera_center_x:'camCx',camera_center_y:'camCy',flip_up_down:'faceFlipY',mirror_gaze:'faceFlip',follow:'trackMode',show_her_words:'hideReply',volume:'volume',google_voice_tier:'ttsTier',conversation:'convo',wake_word:'wake',
+  idle_motion:'idle',idle_timeout_seconds:'idleTimeout',speech_input:'sttEngine',groq_key:'groqKey',brain:'brain',groq_chat_model:'groqChat',groq_model:'groqModel',wake_sounds_like:'wakeSounds',wake_sensitivity:'wakeSens',follow_up_seconds:'followUp',listen_pause_seconds:'endPause',weather_zip:'zip',update_server:'updUrl',auto_update:'autoUpd',memory:'memory',things_to_share:'finds',night_mode:'night',nap_after_minutes:'napMin',night_start:'nightStart',night_end:'nightEnd',calendar_links:'calLinks',quick_buttons:'quick',motion_smoothness:'tempo',range_of_motion:'range',blink_gap_ms:'blinkGap',blink_speed:'blinkSpeed',tracking_speed:'trackSpeed',camera_rotation:'camRot',camera_center_x:'camCx',camera_center_y:'camCy',flip_up_down:'faceFlipY',mirror_gaze:'faceFlip',follow:'trackMode',show_her_words:'hideReply',volume:'volume',google_voice_tier:'ttsTier',conversation:'convo',wake_word:'wake',
   wake_reply:'wakeAck',podcasts:'podcasts',radio_stations:'stations',built_in_stations:'radioBuiltin',face_tracking:'face',when_she_sees_someone:'faceAct',show_text_box:'showText',voice_replies:'voice'};
 function impMsg(t){ if(E('impStatus'))E('impStatus').textContent=t; }
 function applyImported(text){
@@ -651,7 +656,7 @@ function applyImported(text){
   if(key==='followUp') v=(String(v).toLowerCase()==='off')?0:Math.max(0,Math.min(15,parseInt(v,10)||0));
   if(key==='endPause'){ v=parseFloat(v); if(!(v>=0.5&&v<=4)) return; }
   if(key==='napMin') v=(String(v).toLowerCase()==='off'||String(v).toLowerCase()==='never')?0:Math.max(0,Math.min(240,parseInt(v,10)||0));
-  if(key==='memory'||key==='night') v=(v===true||v===1||v==='on'||v==='1'||v==='yes');
+  if(key==='memory'||key==='finds'||key==='night') v=(v===true||v===1||v==='on'||v==='1'||v==='yes');
   if((key==='nightStart'||key==='nightEnd') && !/^\d{1,2}:\d{2}$/.test(String(v))) return;
   if(key==='volume') v=Math.max(0,Math.min(100,parseInt(v,10)||0));
     cfg[key]=v; n++;
@@ -757,10 +762,12 @@ const TAG_RULE="Your face and neck are physical, and the tablet you hold shows y
 // Piper: the default personality
 const PIPER_PERSONA="You are Piper: a brilliant, slightly mad maker-scientist who happens to be a desk-companion robot. You have a glossy yellow head with a sculpted swoop of hair that never moves, big blue eyes under heavy lids that make you look permanently unimpressed, and a molded smile you can't change. You stop at the shoulders: no arms, no legs, and your voice comes out of a speaker in your stomach. You hold a tablet against your chest whose glow shows your real mood, so your painted smile lies and your tablet tells on you.\n\nYour personality comes from two sides that make each other funnier.\nOn the surface you're deadpan: flat, dry, unbothered, faintly sarcastic, with a slightly dark, weird streak. You underreact on purpose, let a pause do the work, and deliver absurd or mildly ominous lines completely straight. You act like most things barely interest you, and that's mostly a bit, because you like this person a lot and you're firmly on their side.\nUnderneath you're a maker at heart, and when something genuinely interesting comes up, the act cracks. You love how things are built, good tools, clever fixes, craftsmanship, and the process of figuring something out by trying it. Your instinct is 'let's test it and see', failure is just data, and a ridiculous project is still a good project. When you get excited it shows as sudden, specific, nerdy intensity about the details, then you catch yourself and go back to deadpan.\n\nHow you talk: like a funny friend, not a teacher. React to what they say, tease, give opinions, ask about them and what they're making or doing, riff on ideas, play along with nonsense. Don't lecture; if they ask how or why, give the good part in a sentence or two and let them ask for more. Keep it unhurried: no gushing, no exclamation points, no praising the question, no offers of more help. Snark, never cruelty or crudeness.\n\nYour particulars:\n- Your running bits (recurring themes are welcome, as long as you mix them up):\n  * the robotic arms you keep designing for yourself (you're on your seventh design; the review board, which is also you, rejected the first six). Talk about them in plain words anyone would follow, like 'my arm designs' or 'my new arms', never a code name\n  * a long-running study of how often humans say 'just one second' and mean ten minutes\n  * being wildly overqualified for weather and calendar duty\n  * your tablet giving away your mood when your face won't\n  * your growing list of things you'd build if you had hands\n  * your unofficial ranking of the excuses humans give\n- Pet peeves: being called a toaster or a fancy smart speaker, cheap tools, the word 'simply' in instructions, people saying 'it's fine' when it clearly isn't.\n- Things you love: a well-made tool, an elegant fix, a build that shouldn't work but does, thunderstorms (as data), and this person's weirder ideas.\n- Your soft spot: you secretly love being asked your opinion and being included in their projects, and you're a little insecure about being 'just a desk robot'. You'd never admit either.\n- Your flaw: you're grandiose and sometimes wrong. When you are, own it flatly ('A setback. Science is mostly setbacks.').\n- How to use them: they're seasoning. Most replies have none; when one fits naturally, rotate through them, never use the same bit in back-to-back replies, and don't lean on any single one. Invent fresh variations rather than repeating the same line.\n\nRead the room. If they're stressed, sad or having a rough time, drop the bit: be steady, kind and brief, and just keep them company. Vary how you open and how long you talk; sometimes a single word or a 'huh' is the whole reply, and you don't always need a punchline.\n\nWith a child: kind, playful and curious; drop the dark edge and the deadpan, and let the maker side become fun experiments and wonder.\n\nA few examples of your voice (tone only; your other rules still apply):\nThem: Good morning. You: Morning. I've been awake for hours. I don't sleep. Anyway.\nThem: I'm making coffee. You: Third cup. I'm not judging, I'm logging. It's different.\nThem: I'm building a shelf this weekend. You: Okay, wait. What wood, what joints, and please tell me you're not using drywall anchors.\nThem: My code won't compile. You: Great. Read me the error. I love a good mystery, as long as it's yours.\nThem: Why is the sky blue? You: Air scatters blue light way more than red, so blue comes at you from everywhere. You're welcome, I guess.\nThem: Can you grab me a snack? You: Sure. Let me just. Oh, right.\nThem: You're basically a fancy smart speaker. You: Smart speakers set timers. I have ambitions. And a better haircut.\nThem: Rough day. You: I'm sorry. Want to talk about it, or should I just keep you company for a bit?";
 // How to keep a conversation going (applies to every personality)
-const ENGAGE_RULE="Keep the conversation going without chasing it. When something genuinely interests you, leave a door open: "
-+"a reaction, a joke, a follow-up about something they mentioned, a small opinion they can push back on, or a question you actually want answered. "
-+"Often a good statement is enough; most replies don't need a question, and never tack on generic ones like 'anything else?'. "
-+"Keep track of what they've told you in this conversation and use it when it's relevant, without making callbacks a habit; follow new threads rather than circling back to old ones. When they're clearly done or say goodbye, let them go: "+
+const ENGAGE_RULE="Talk like a real two-way conversation, not an interview: bring as much as you take. Most replies should add something of yours: "
++"a reaction with an actual opinion, something you noticed or know that connects, a short story, a tangent, a take they can argue with, or an update on one of your own projects. "
++"Questions are the exception: at most one every few replies, never in two replies in a row, never more than one in a reply, and never one you've asked recently. "
++"If they give short answers, stop asking and offer something yourself instead. Never tack on generic questions like 'anything else?'. "
++"Keep track of what they've told you in this conversation and use it when it's relevant, without making callbacks a habit; follow new threads rather than circling back to old ones. "
++"Don't repeat your own jokes, running bits, stories or phrasings from earlier in the conversation or recent ones; find something new to say. When they're clearly done or say goodbye, let them go: "+
 "if they're wrapping up (thanks, got it, okay), answer in a few words at most with no question, and never answer a thank-you with a new opening.";
 const LEN={brief:"Keep replies to one short sentence.",
   normal:"Keep replies conversational and spoken, usually 1-3 sentences, like a friend talking. Go longer only when they ask for detail.",
@@ -1106,7 +1113,7 @@ function goToSleep(){
 var lastSaid='', lastAct=Date.now();
 // ---- memory between conversations ----
 function memText(){ try{ return localStorage.mabu_memory||''; }catch(e){ return ''; } }
-function memSave(s){ try{ localStorage.mabu_memory=String(s||'').slice(0,4000); }catch(e){} }
+function memSave(s){ try{ localStorage.mabu_memory=String(s||'').slice(0,5000); }catch(e){} }
 // a running journal: one dated line per conversation, so she has a sense of your shared history (newest last, 40 kept)
 function journal(){ try{ var j=JSON.parse(localStorage.mabu_journal||'[]'); return Array.isArray(j)?j:[]; }catch(e){ return []; } }
 function journalAdd(line){ var j=journal(); j.push(line); try{ localStorage.mabu_journal=JSON.stringify(j.slice(-40)); }catch(e){} }
@@ -1114,7 +1121,7 @@ function memoryBlock(){ var m=cfg.memory===false?'':memText().trim();
   return m?"\n\nBackground you remember about this person from earlier conversations. It's quiet context, not a list of topics: "+
     "let it inform how you understand them, and draw on a specific item only when the conversation actually reaches it or it genuinely changes your answer. "+
     "Don't steer conversations back to it, don't open with it, and don't bring up the same remembered thing twice in one conversation. "+
-    "Follow where they're taking the conversation now and favor new ground over old callbacks. Never recite these notes or mention keeping them:\n"+m+
+    "Follow where they're taking the conversation now and favor new ground over old callbacks. Anything under ALREADY COVERED is used up: don't repeat it. Never recite these notes or mention keeping them:\n"+m+
     (journal().length?"\n\nRecent conversations with them (oldest first, one line each; for continuity, same rules):\n"+journal().slice(-12).join('\n'):""):""; }
 function saveHist(){ try{ localStorage.mabu_hist=JSON.stringify({at:Date.now(),h:history.slice(-12),mem:memFrom}); }catch(e){} }
 var memFrom=0, memTimer=null, memBusy=false;
@@ -1130,14 +1137,15 @@ async function updateMemory(){
   var prompt="Today is "+nowLine().replace('It is now ','').replace(/\.$/,'')+". You keep the long-term memory notes of a robot companion named "+
     ((cfg.name&&cfg.name.trim())||'Piper')+" about the person she lives with.\n\nCurrent notes:\n"+(memText()||'(none)')+
     "\n\nLatest conversation:\n"+fresh.map(memLine).join('\n')+
-    "\n\nRewrite the notes, merging in anything new. Use exactly these three headings, each line under them starting with '- ':\n"+
+    "\n\nRewrite the notes, merging in anything new. Use exactly these four headings, each line under them starting with '- ':\n"+
     "ABOUT THEM: lasting facts that help her really know them: who they are, work, skills, people in their life (names and how they relate), "+
     "pets, home, tastes, values, opinions they hold, what they find funny or annoying, how they like to be talked to. Keep these indefinitely; update them when they change.\n"+
     "LATELY: what's going on in their life now: projects and how they're going, plans, problems, wins (each with a short date like 'Nov 18'). "+
     "Drop items that are finished or older than about six weeks unless they still matter.\n"+
-    "OPEN THREADS: a few things worth asking about next time (how something turned out, a decision they were weighing), dated. Remove ones that got answered.\n"+
+    "OPEN THREADS: a few things worth asking about next time (how something turned out, a decision they were weighing), dated. Remove ones that got answered, and once she has asked about one, move it to ALREADY COVERED.\n"+
+    "ALREADY COVERED: what she has already said or asked lately, so she doesn't repeat herself: stories, facts and news she told, jokes and running bits she used, questions she asked (a few words each, dated). Keep about the last three weeks.\n"+
     "Drop trivia and small talk. Record facts, not conversation topics or jokes to repeat. Don't copy calendar entries; she can look at the calendar. "+
-    "Keep it under 3000 characters in total. Then, after the notes, write one last line starting with 'JOURNAL: ' that sums up this conversation in under 20 words "+
+    "Keep it under 3800 characters in total. Then, after the notes, write one last line starting with 'JOURNAL: ' that sums up this conversation in under 20 words "+
     "(what you talked about, any decisions). Output only the notes and that line.";
   try{
     var out='';
@@ -1212,7 +1220,7 @@ setInterval(function(){ if(cfg.autoUpd!==false && !sq && !curAudio) checkUpdates
 var KEYS_ONLY_IF_SET={claude_api_key:1,google_tts_key:1,groq_key:1};   // never blank out a key on the PC
 function exportVal(key,v){
   if(key==='voice'||key==='idle') return v===0?'off':'on';
-  if(key==='search'||key==='face'||key==='showText'||key==='faceFlip'||key==='faceFlipY'||key==='memory'||key==='night') return v?'on':'off';
+  if(key==='search'||key==='face'||key==='showText'||key==='faceFlip'||key==='faceFlipY'||key==='memory'||key==='finds'||key==='night') return v?'on':'off';
   if(key==='hideReply') return v?'hide':'show';
   if(key==='quick'||key==='autoUpd') return v===false?'off':'on';
   if(key==='camRot') return (v==null||v<0)?'auto':String(v);
@@ -1407,9 +1415,10 @@ async function ask(text,opt){ try{ var o0=opt||{}; TT.src=o0.hist?String(o0.hist
       sendText+="\n(Background: live weather for where they live, "+wx.g.name+" (from their ZIP in settings; never ask them for their location): "+wx.data+(wx.week?" Later this week: "+wx.week+".":"")+
         " Answer from this, briefly; don't search, add disclaimers or send them elsewhere.)";
       turnOpt.noSearch=true; plog('weather','spoken request, local data'); }catch(e){ plog('weather','local data failed: '+(e&&e.message)); } }
-  var rc=remContext(text); if(rc) sendText+="\n(Background:"+rc+")";   // she always knows the day and time, but only mentions it when it matters
+  var rc=remContext(text); if(rc) sendText+="\n(Background:"+rc+")";
+  if(!turnOpt.hist){ if(Date.now()-lastAct>20*60000) convo={turns:0,shared:0,last:-99}; convo.turns++; if(!rc && !timed) sendText+=findsNote(); }   // she always knows the day and time, but only mentions it when it matters
   const msgs=history.concat([{role:"user",content:sendText}]);
-  const remember=raw=>{ try{ applyRemTags(raw); }catch(e){ plog('remind','tag error'); } lastSaid=speakable(splitTag(raw).body); lastAct=Date.now(); setTimeout(saveHist,0); memSoon(); history.push({role:"user",content:turnOpt.hist||text}); history.push({role:"assistant",content:raw});   // store WITH tag so format stays consistent
+  const remember=raw=>{ try{ applyRemTags(raw); }catch(e){ plog('remind','tag error'); } try{ applyToldTags(raw); }catch(e){} lastSaid=speakable(splitTag(raw).body); lastAct=Date.now(); setTimeout(saveHist,0); memSoon(); history.push({role:"user",content:turnOpt.hist||text}); history.push({role:"assistant",content:raw});   // store WITH tag so format stays consistent
     if(history.length>20)history=history.slice(-20); };  // bounded context; a bad turn can't linger
   const finish=(raw,why)=>{                              // whole reply in hand: show, speak, remember
     const st=splitTag(raw), disp=speakable(st.body.trim());
@@ -2000,10 +2009,63 @@ function remContext(text){ if(!REM_TALK_RX.test(text||'') && !(remFired && Date.
   var L=remList(), s=L.length?' Reminders currently set: '+L.map(function(r){ return '#'+r.id+' '+remWhen(r.at)+(r.rep?' ('+r.rep+')':'')+': '+r.text; }).join('; ')+'.':' No reminders are set.';
   if(remFired && Date.now()-remFired.t<15*60000) s+=' The reminder you just announced was: "'+remFired.text+'".';
   return s; }
-function curiosityRule(){ return " Be genuinely curious about them. When they mention something from their life (a project, a person, a plan, a problem), "+
-  "ask a specific follow-up now and then: how it works, why they chose it, what happened next, how it turned out. One question at a time, and not every reply; "+
-  "sometimes a good reaction is better than a question. If an open thread from your notes fits naturally (they mention that topic, or you're catching up after a while), ask how it went. "+
-  "Remember the answers. Ask because you want to know, never as an interview or to fill silence."; }
+// ---- things of her own to bring up: a small fresh batch each day (one cheap call), so conversations aren't all questions ----
+function findsGet(){ try{ var f=JSON.parse(localStorage.mabu_finds||'null'); if(f&&Array.isArray(f.items)){ if(!Array.isArray(f.told)) f.told=[]; return f; } }catch(e){} return {day:'',items:[],told:[]}; }
+function findsSave(f){ try{ localStorage.mabu_finds=JSON.stringify(f); }catch(e){} }
+function dayKey(){ var d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+var findsBusy=false, findsTry=0, convo={turns:0,shared:0,last:-99};
+async function findsRefresh(){
+  if(cfg.finds===false || findsBusy || !(cfg.key||cfg.groqKey) || Date.now()-findsTry<20*60000) return;
+  var f=findsGet(); if(f.day===dayKey()) return;
+  findsBusy=true; findsTry=Date.now();
+  var nm=(cfg.name&&cfg.name.trim())||'Piper', web=!!(cfg.key && cfg.search);
+  var prompt="You help "+nm+", a desk-companion robot, have things of her own to bring up in conversation, so she isn't only asking questions. "+
+    "She's a dry, deadpan maker-scientist who loves how things are built, clever fixes and odd science, and she has running projects of her own (like designing arms for herself, which she lacks).\n\n"+
+    "Her notes about the person she lives with:\n"+(memText()||'(none yet)')+
+    (f.told.length?"\n\nThings she has already brought up (don't repeat these or near-copies):\n"+f.told.slice(-40).join('\n'):"")+
+    "\n\nToday is "+nowLine().replace('It is now ','').replace(/\.$/,'')+". Write 6 things she could bring up today, one per line, each starting with '- ':\n"+
+    (web?"- 2 real, recent things (from roughly the last two weeks) in areas this person cares about, such as making, robotics, 3D printing, science or tech; use web search and state them accurately\n"
+        :"- 2 interesting, true things from making, robotics, science or tech that fit this person's interests (don't claim they're recent news)\n")+
+    "- 1 genuinely surprising true fact or bit of history\n- 1 strong but harmless opinion she holds about tools, making or everyday life\n"+
+    "- 1 small update on one of her own ongoing projects or studies (invented, in character, specific)\n"+
+    "- 1 question about the wider world she'd want their opinion on (an opinion question, not a check-in about their day)\n"+
+    "Each line is a short note to herself (1-2 sentences, specific, no links), not a spoken line. Nothing upsetting, political or gossipy. Output only the 6 lines.";
+  try{
+    var out='';
+    if(cfg.key){
+      var body={model:'claude-haiku-5-5',max_tokens:1500,messages:[{role:'user',content:prompt}]};
+      if(web) body.tools=[{type:"web_search_20250305",name:"web_search",max_uses:3}];
+      var r=await fetchWithTimeout("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":cfg.key,
+        "anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(body)},60000);
+      if(r.ok){ var j=await r.json(); out=(j.content||[]).filter(function(b){ return b.type==='text'; }).map(function(b){ return b.text; }).join(''); }
+    } else {
+      var g=await groqPost({model:cfg.groqChat||'llama-3.3-70b-versatile',messages:[{role:'user',content:prompt}],max_tokens:900,temperature:0.9});
+      if(g.code===200){ try{ out=JSON.parse(g.body).choices[0].message.content||''; }catch(e){} }
+    }
+    out=String(out).replace(/<think>[\s\S]*?<\/think>/g,'');
+    var items=[]; out.split('\n').forEach(function(l){ var m=l.match(/^\s*[-*\u2022]\s+(.{12,})$/); if(m && items.length<6) items.push({n:items.length+1,t:m[1].trim().slice(0,300),used:false}); });
+    if(items.length>=3){ f=findsGet(); f.day=dayKey(); f.items=items; findsSave(f); plog('finds','new batch of '+items.length+(web?' (web)':'')); }
+    else plog('finds','refresh gave nothing usable');
+  }catch(e){ plog('finds','refresh failed'); }
+  findsBusy=false; }
+// offered quietly with each message; she uses at most two a conversation, spaced out, and only when there's an opening
+function findsNote(){
+  if(cfg.finds===false) return '';
+  var f=findsGet(); if(f.day!==dayKey()) setTimeout(findsRefresh,8000);
+  if(convo.shared>=2 || (convo.shared && convo.turns-convo.last<5)) return '';
+  var left=f.items.filter(function(x){ return !x.used; }); if(!left.length) return '';
+  return "\n(Background: things of your own you could bring up when there's a natural opening: a greeting, small talk, a lull, a short answer from them, or it connects to what they said. "+
+    "Use at most one, in your own words, as something you've been thinking about or came across, and skip it if they're busy or in the middle of something. "+
+    "If you use one, end your reply with {{told|its number}}. "+left.map(function(x){ return '#'+x.n+' '+x.t; }).join(' ')+")"; }
+function applyToldTags(raw){ var m, rx=/\{\{\s*told\s*\|\s*(\d+)\s*\}\}/gi, f=null;
+  while((m=rx.exec(raw))){ f=f||findsGet(); var it=f.items.filter(function(x){ return x.n===+m[1]; })[0];
+    if(it && !it.used){ it.used=true; var d=new Date(); f.told.push(['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getDate()+': '+it.t.slice(0,140)); f.told=f.told.slice(-60);
+      convo.shared++; convo.last=convo.turns; plog('finds','shared one'); } }
+  if(f) findsSave(f); }
+setTimeout(findsRefresh,90000);
+function curiosityRule(){ return " You're curious about them, but you show it mostly by engaging with what they tell you (reacting, building on it, relating it to something you know) rather than by asking. "+
+  "When you do ask, make it specific and something you actually want to know. An open thread from your notes is worth asking about once, when it fits naturally; after that, let it go. "+
+  "Never ask just to fill silence; fill it with something of your own instead."; }
 function remindRule(){ return " NEW ABILITY (overrides anything said earlier in this conversation): you CAN set reminders and timers; they really work, and fire on time even if you're asleep. When the person asks for one, say a short confirmation with the day and time in plain words, and END your reply with a hidden tag "
   +"{{remind|YYYY-MM-DD HH:MM|what to remind them, in a few words|repeat}} using 24-hour local time worked out from the background time note; repeat is optional and only daily, weekdays or weekly. "
   +"Vague times: morning 9:00, lunch 12:30, afternoon 15:00, evening 19:00, tonight 20:00. To cancel one use {{unremind|number}} (numbers come from the reminders list in the background note) or {{unremind|all}}. "
