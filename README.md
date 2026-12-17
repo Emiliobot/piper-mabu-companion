@@ -72,4 +72,4 @@ The tablet's WebView is Chrome 61, so the page must stay **ES2017** (no `?.`, `?
 - Any keys, Wi-Fi details or personal data.
 
 ## Credits
-Built by Emiliobot with Claude (Anthropic). MIT licensed — see [LICENSE](LICENSE).
+Built by Emiliobot with Claude (Anthropic). MIT licensed — see [LICENSE](LICENSE). The Android app bundles Vosk and JNA under the Apache License 2.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

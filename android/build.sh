@@ -18,6 +18,7 @@ rm -rf build && mkdir -p build/gen build/classes build/apk/lib build/apk/assets
 # the face page ships inside the app as a fallback; the live copy comes from the update server
 cp ../tablet/mabu_face.html build/apk/assets/face.html
 cp assets/bridge.html build/apk/assets/bridge.html
+cp assets/THIRD_PARTY_NOTICES.txt build/apk/assets/THIRD_PARTY_NOTICES.txt
 
 aapt2 compile --dir res -o build/res.zip
 aapt2 link -o build/base.apk -I "$JAR" --manifest AndroidManifest.xml --java build/gen build/res.zip
