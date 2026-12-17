@@ -243,5 +243,9 @@
 
 # When she notices someone:  "none" (just look)  |  "greet" (look and greet)
 #   |  "chat" (greet and start listening)
-  "when_she_sees_someone": ""
+  "when_she_sees_someone": "",
+
+# With "chat" above: she starts a conversation (opening with something she wants to tell you)
+# at most once every this many minutes, and not if you've talked recently: 30 | 60 (default) | 120 | 240
+  "chat_every_minutes": ""
 }
