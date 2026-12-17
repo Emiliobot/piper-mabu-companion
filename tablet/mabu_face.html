@@ -1307,7 +1307,8 @@ window.addEventListener('load',function(){ setTimeout(function(){
   // so they play instantly with no network. The mic opens as soon as the clip ends (so it doesn't hear itself).
   var wakeOrig=window.__mabuWake;
   if(typeof wakeOrig==='function') window.__mabuWake=function(talking){ var self=this, args=arguments;
-    if(talking){ plog('wake','already talking: no reply'); return wakeOrig.apply(self,args); }   // app v1.49+: they kept going, so just listen
+    if(talking){ plog('wake','already talking: no reply'); var ch0=null; try{ ch0=Android.chime; Android.chime=function(){}; }catch(e){}   // they kept going ("hey piper, what's..."): no chime, just listen
+      try{ return wakeOrig.apply(self,args); }finally{ try{ if(ch0) Android.chime=ch0; }catch(e){} } }   // app v1.52+ hands the recording what they already said
     var clip=ackClip();
     if(!clip){ plog('wake','no reply clip yet ('+ackCount()+' made): chime'); return wakeOrig.apply(self,args); }
     plog('wake','reply clip');

@@ -126,6 +126,9 @@ public class MainActivity extends Activity {
     private final HashMap<Integer, FaceDetector> faceDets = new HashMap<>();
     private volatile Model voskModel = null;
     private volatile String voskStatus = "not loaded";
+    // audio said right after the wake word ("hey piper, what's the news"), handed to the next cloud recording
+    private volatile short[] preRoll = null;
+    private volatile long preRollAt = 0;
     private volatile boolean voskRec = false;
     private volatile boolean voskStop = false;
     private volatile boolean voskCancel = false;
@@ -2046,6 +2049,9 @@ public class MainActivity extends Activity {
             noiseSuppress(ar);
             ar.startRecording();
             short[] buf = new short[1600];            // 100 ms chunks
+            short[] ring = new short[16000 * 20];     // the last 20 s of audio, so words after the name aren't lost
+            long tot = 0;
+            this.preRoll = null;
             rec.setWords(true);
             float[] lvl = new float[600];             // last 60 s of chunk levels (RMS)
             int chunk = 0;
@@ -2057,17 +2063,22 @@ public class MainActivity extends Activity {
                 for (int i = 0; i < n; i++) sum += buf[i] * buf[i];
                 lvl[chunk % lvl.length] = (float) Math.sqrt(sum / n);
                 chunk++;
+                for (int i = 0; i < n; i++) ring[(int) ((tot + i) % ring.length)] = buf[i];
+                tot += n;
                 if (!rec.acceptWaveForm(buf, n)) continue;
                 JSONObject res = new JSONObject(rec.getResult());
                 JSONArray words = res.optJSONArray("result");
                 if (words == null || words.length() == 0) continue;
                 String text = res.optString("text", "");
                 int unk = 0;
-                double wStart = -1, wEnd = -1, conf = 0;
+                double wStart = -1, wEnd = -1, conf = 0, callStart = -1;
                 for (int w = 0; w < words.length(); w++) {
                     JSONObject o = words.getJSONObject(w);
                     String word = o.optString("word");
-                    if ("[unk]".equals(word)) { unk++; continue; }
+                    if ("[unk]".equals(word)) {
+                        if (wStart < 0) { unk++; if (callStart < 0) callStart = o.optDouble("start"); }   // words after the name are the request, not a reason to reject it
+                        continue;
+                    }
                     for (String p : phrases) {
                         String[] pw = p.trim().split("\\s+");
                         if (pw.length > 0 && pw[0].length() > 0 && word.equals(pw[0]) && wStart < 0) {
@@ -2082,7 +2093,7 @@ public class MainActivity extends Activity {
                     String t = p.trim();
                     if (t.length() > 0 && (" " + text + " ").contains(" " + t + " ")) said = true;
                 }
-                // 1) the phrase, confidently, with at most one unknown word
+                // 1) the phrase, confidently, with at most one unknown word before it ("hey")
                 if (!said || wStart < 0 || unk > 1 || conf < this.wakeConf) continue;
                 int s0 = (int) Math.floor(wStart * 10);
                 int s1 = Math.max(s0 + 1, (int) Math.ceil((wEnd > 0 ? wEnd : wStart + 0.4) * 10));
@@ -2102,10 +2113,30 @@ public class MainActivity extends Activity {
                 int dN = 0;
                 for (int c = Math.max(0, s0); c < Math.min(e0, chunk); c++) { dSum += lvl[c % lvl.length]; dN++; }
                 double dAvg = dN > 0 ? dSum / dN : 0;
+                // (Vosk only finishes a phrase after a pause, so look at everything since the name, not just the last moment)
                 int loud = 0;
-                for (int c = Math.max(e0 + 1, chunk - 3); c < chunk; c++)
+                for (int c = Math.max(e0 + 1, chunk - lvl.length + 1); c < chunk; c++)
                     if (dAvg > 0 && lvl[c % lvl.length] > dAvg * 0.45 && lvl[c % lvl.length] > 300) loud++;
                 this.wakeTalking = loud >= 1;
+                // 5) keep what they said after the name: a little of the quiet before the call (so the next recording
+                //    learns the room's noise level), then everything after the name. The name itself is left out.
+                if (this.wakeTalking) {
+                    long cs = (long) (((callStart >= 0 && callStart < wStart) ? callStart : wStart) * 16000) - 800;
+                    long q0 = Math.max(0, cs - 6400), q1 = Math.max(0, cs);
+                    long a0 = (long) ((wEnd > 0 ? wEnd : wStart + 0.4) * 16000) + 800;
+                    long oldest = Math.max(0, tot - ring.length + 1);
+                    q0 = Math.max(q0, oldest);
+                    a0 = Math.max(a0, Math.max(oldest, tot - 16000L * 15));
+                    int qn = (int) Math.max(0, q1 - q0), an = (int) Math.max(0, tot - a0);
+                    if (an > 0) {
+                        short[] pr = new short[qn + an];
+                        for (int i = 0; i < qn; i++) pr[i] = ring[(int) ((q0 + i) % ring.length)];
+                        for (int i = 0; i < an; i++) pr[qn + i] = ring[(int) ((a0 + i) % ring.length)];
+                        this.preRoll = pr;
+                        this.preRollAt = System.currentTimeMillis();
+                        eval("window.__mabuLog&&window.__mabuLog('wake','kept " + (an / 1600) / 10.0 + " s said after the name')");
+                    }
+                }
                 hit = true;
                 break;
             }
@@ -2217,7 +2248,30 @@ public class MainActivity extends Activity {
         eval("window.__mabuSttFail&&window.__mabuSttFail('" + jsEsc(str) + "')");
     }
 
+    // the next frame for the cloud recorder: audio kept from right after the wake word first (if it's fresh), then the live mic
+    private short[] prBuf = null;
+    private int prPos = 0;
+    private int readMic(AudioRecord ar, short[] out) {
+        if (this.prBuf != null) {
+            int n = Math.min(out.length, this.prBuf.length - this.prPos);
+            if (n > 0) {
+                System.arraycopy(this.prBuf, this.prPos, out, 0, n);
+                this.prPos += n;
+                if (n == out.length) return n;
+                int m = ar.read(out, n, out.length - n);
+                this.prBuf = null;
+                return m > 0 ? n + m : n;
+            }
+            this.prBuf = null;
+        }
+        return ar.read(out, 0, out.length);
+    }
+
     public void cloudListen(String str) {
+        short[] pr = this.preRoll;
+        this.preRoll = null;
+        this.prBuf = (pr != null && System.currentTimeMillis() - this.preRollAt < 5000) ? pr : null;
+        this.prPos = 0;
         String str2;
         double d;
         int i;
@@ -2265,7 +2319,7 @@ public class MainActivity extends Activity {
                                 d = d3;
                                 break;
                             }
-                            int read = audioRecord2.read(sArr, 0, sArr.length);
+                            int read = readMic(audioRecord2, sArr);
                             if (read <= 0) {
                                 str2 = "tap";
                                 d = d3;
