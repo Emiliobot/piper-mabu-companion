@@ -311,6 +311,13 @@ button:active{transform:scale(.92);filter:brightness(1.3);box-shadow:0 0 0 3px r
       <option value="greet" selected>Look &amp; greet</option>
       <option value="chat">Greet &amp; start a conversation</option>
     </select>
+    <label>She starts a conversation at most every</label>
+    <select id="cChatGap" style="padding:12px;border-radius:10px;background:#121820;color:var(--fg);border:1px solid #2a333f">
+      <option value="30">30 minutes</option>
+      <option value="60" selected>hour</option>
+      <option value="120">2 hours</option>
+      <option value="240">4 hours</option>
+    </select>
     <label>What to follow</label>
     <select id="cTrackMode" style="padding:12px;border-radius:10px;background:#121820;color:var(--fg);border:1px solid #2a333f;width:100%">
       <option value="both">Faces and movement (faces win)</option>
@@ -562,7 +569,7 @@ function toggleCfg(){E('cfg').classList.toggle('open'); try{ remRender(); }catch
   if(E('cFollow'))E('cFollow').value=String(cfg.followUp!=null?cfg.followUp:6); if(E('cEndPause'))E('cEndPause').value=String(cfg.endPause!=null?cfg.endPause:1.5); if(E('cWakeSounds'))E('cWakeSounds').value=cfg.wakeSounds||''; toggleWake();
   if(E('cGroq'))E('cGroq').value=cfg.groqKey||''; if(E('cBrain'))E('cBrain').value=cfg.brain||'claude'; setSel('cGroqChat',cfg.groqChat||'llama-3.3-70b-versatile'); setSel('cGroqModel',cfg.groqModel||'whisper-large-v3-turbo');
   if(E('cFace'))E('cFace').value=cfg.face?'on':'off';
-  if(E('cFaceAct'))E('cFaceAct').value=cfg.faceAct||'greet';
+  if(E('cFaceAct'))E('cFaceAct').value=cfg.faceAct||'greet'; if(E('cChatGap'))E('cChatGap').value=String(cfg.chatGap||60);
   if(E('cFaceFlip'))E('cFaceFlip').checked=!!cfg.faceFlip; if(E('cFaceFlipY'))E('cFaceFlipY').checked=!!cfg.faceFlipY;
   if(E('cCamRot'))E('cCamRot').value=String(cfg.camRot!=null?cfg.camRot:-1);
   if(E('calibNote'))E('calibNote').textContent=(cfg.camCx||cfg.camCy)?('Center offset: '+Math.round((cfg.camCx||0)*100)+'% across, '+Math.round((cfg.camCy||0)*100)+'% down'):''; toggleFaceRows();
@@ -595,7 +602,7 @@ function saveCfg(){cfg={pause150:1,pause125:1,pauseSwitch:1,haikuSwitch:1,sonnet
   wake:(E('cWake')&&E('cWake').value.trim().toLowerCase())||'', wakeSens:E('cWakeSens')?+E('cWakeSens').value:1, followUp:E('cFollow')?+E('cFollow').value:6, endPause:E('cEndPause')?+E('cEndPause').value:1.5, wakeSounds:(E('cWakeSounds')&&E('cWakeSounds').value.trim().toLowerCase())||'',
   groqKey:(E('cGroq')&&E('cGroq').value.trim())||'', brain:(E('cBrain')&&E('cBrain').value)||'claude', groqChat:(E('cGroqChat')&&E('cGroqChat').value)||'llama-3.3-70b-versatile', groqModel:(E('cGroqModel')&&E('cGroqModel').value)||'whisper-large-v3-turbo',
   face:(E('cFace')&&E('cFace').value==='on'),
-  faceAct:(E('cFaceAct')&&E('cFaceAct').value)||'greet',
+  faceAct:(E('cFaceAct')&&E('cFaceAct').value)||'greet', chatGap:E('cChatGap')?(+E('cChatGap').value||60):60,
   faceFlip:(E('cFaceFlip')&&E('cFaceFlip').checked)||false, faceFlipY:(E('cFaceFlipY')&&E('cFaceFlipY').checked)||false,
   camRot:E('cCamRot')?+E('cCamRot').value:-1, camCx:cfg.camCx||0, camCy:cfg.camCy||0,
   showText:!(E('cShowText')&&E('cShowText').value==='0'),
@@ -628,7 +635,7 @@ var IMPORT_MAP={claude_api_key:'key',model:'model',esp32_url:'bot',name:'name',p
   additional_instructions:'extraPersona',google_tts_key:'gkey',voice_engine:'voiceEngine',chirp_voice:'chirpVoice',
   wavenet_voice:'wavenetVoice',web_search:'search',cloud_color:'cloudColor',reply_length:'len',movement:'live',
   idle_motion:'idle',idle_timeout_seconds:'idleTimeout',speech_input:'sttEngine',groq_key:'groqKey',brain:'brain',groq_chat_model:'groqChat',groq_model:'groqModel',wake_sounds_like:'wakeSounds',wake_sensitivity:'wakeSens',follow_up_seconds:'followUp',listen_pause_seconds:'endPause',weather_zip:'zip',update_server:'updUrl',auto_update:'autoUpd',memory:'memory',things_to_share:'finds',night_mode:'night',nap_after_minutes:'napMin',night_start:'nightStart',night_end:'nightEnd',calendar_links:'calLinks',quick_buttons:'quick',motion_smoothness:'tempo',range_of_motion:'range',blink_gap_ms:'blinkGap',blink_speed:'blinkSpeed',tracking_speed:'trackSpeed',camera_rotation:'camRot',camera_center_x:'camCx',camera_center_y:'camCy',flip_up_down:'faceFlipY',mirror_gaze:'faceFlip',follow:'trackMode',show_her_words:'hideReply',volume:'volume',google_voice_tier:'ttsTier',conversation:'convo',wake_word:'wake',
-  wake_reply:'wakeAck',podcasts:'podcasts',radio_stations:'stations',built_in_stations:'radioBuiltin',face_tracking:'face',when_she_sees_someone:'faceAct',show_text_box:'showText',voice_replies:'voice'};
+  wake_reply:'wakeAck',podcasts:'podcasts',radio_stations:'stations',built_in_stations:'radioBuiltin',face_tracking:'face',when_she_sees_someone:'faceAct',chat_every_minutes:'chatGap',show_text_box:'showText',voice_replies:'voice'};
 function impMsg(t){ if(E('impStatus'))E('impStatus').textContent=t; }
 function applyImported(text){
   text=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/).filter(function(l){ return !/^\s*(#|\/\/)/.test(l); }).join('\n')   // allow # and // comment lines
@@ -656,6 +663,7 @@ function applyImported(text){
   if(key==='wakeSens') v=({strict:0,normal:1,loose:2})[String(v).toLowerCase()]!=null?({strict:0,normal:1,loose:2})[String(v).toLowerCase()]:Math.max(0,Math.min(2,parseInt(v,10)||1));
   if(key==='followUp') v=(String(v).toLowerCase()==='off')?0:Math.max(0,Math.min(15,parseInt(v,10)||0));
   if(key==='endPause'){ v=parseFloat(v); if(!(v>=0.5&&v<=4)) return; }
+  if(key==='chatGap'){ v=parseInt(v,10); if(!(v>=15&&v<=600)) return; }
   if(key==='napMin') v=(String(v).toLowerCase()==='off'||String(v).toLowerCase()==='never')?0:Math.max(0,Math.min(240,parseInt(v,10)||0));
   if(key==='memory'||key==='finds'||key==='night') v=(v===true||v===1||v==='on'||v==='1'||v==='yes');
   if((key==='nightStart'||key==='nightEnd') && !/^\d{1,2}:\d{2}$/.test(String(v))) return;
@@ -1303,6 +1311,9 @@ setTimeout(function(){ setInterval(ackMake,3000); },15000);
 window.addEventListener('load',function(){ setTimeout(function(){
   function wrap(name,fn){ var o=window[name]; if(typeof o!=='function') return; window[name]=function(){ try{ fn.apply(null,arguments); }catch(e){} return o.apply(this,arguments); }; }
   wrap('__mabuWake',function(){ plog('listen','wake word'); });
+  if(typeof relisten==='function'){ var rl0=relisten; relisten=function(){ if(openListen){ openListen=false;
+      setTimeout(function(){ if(present && !sq && !curAudio && !isListening() && !window.micMuted) startListen(); },900); return; }
+    return rl0.apply(this,arguments); }; }
   // a quick spoken "yes?" when she hears her name: short clips made once in her own voice and kept on the tablet,
   // so they play instantly with no network. The mic opens as soon as the clip ends (so it doesn't hear itself).
   var wakeOrig=window.__mabuWake;
@@ -1741,6 +1752,26 @@ function calibrateCenter(){
   if(E('calibNote')) E('calibNote').textContent='Center set ('+Math.round(cfg.camCx*100)+'% across, '+Math.round(cfg.camCy*100)+'% down). Move side to side to check she follows both ways.';
   if(cfg.bot) fetch(cfg.bot+'/look?x=0&y=0',{mode:'no-cors'}).catch(function(){}); }
 // seen=something to look at this tick; cx/cy = its center 0..1; kind='face' or 'motion'
+// "Greet & start a conversation": when you settle in front of her she opens with something she's been wanting to tell you,
+// but only now and then (at most once per chat_every_minutes, and not if you've talked recently), never at night or while busy
+var lastOpen=0, openListen=false;
+function openWhyNot(){ var gap=(cfg.chatGap||60)*60000;
+  if(!present || lastKind!=='face' || Date.now()-lastSeen>1200) return 'gone';
+  if(Date.now()-lastOpen<gap) return 'too soon since the last one';
+  if(Date.now()-lastAct<Math.min(gap,30*60000)) return 'talked recently';
+  if(napping || E('off').style.display!=='none' || inNight()) return 'asleep or night';
+  if(window.micMuted || sq || curAudio || radioOn() || isListening() || askAt || E('cfg').classList.contains('open')) return 'busy';
+  if(!(cfg.key||cfg.groqKey)) return 'no brain key';
+  return ''; }
+function maybeOpen(){ var why=openWhyNot(); if(why){ if(why!=='gone') plog('chat','no opener: '+why); return; }
+  lastOpen=Date.now(); convo={turns:0,shared:0,last:-99};
+  var f=findsGet(), left=f.items.filter(function(x){ return !x.used; }), it=left.length?left[Math.floor(Math.random()*Math.min(3,left.length))]:null;
+  plog('chat','opening a conversation'+(it?' with something to share':''));
+  openListen=true; faceChat=true; convoActive=true;
+  ask("(Background, not said by them: they just sat down in front of you, and you haven't talked for a while. Start the conversation yourself: a quick, natural greeting, then "+
+    (it?"bring this up in your own words, as something you've been wanting to tell them: "+it.t+" End your reply with {{told|"+it.n+"}}."
+       :"bring up something of your own: an update on your body build, an opinion, or something you've been thinking about.")+
+    " Keep it short and easy to answer; don't ask how they are or what they're up to.)",{hist:'(they sat down in front of her)',noSearch:true}); }
 function handleFace(seen, cx, cy, kind){
   const now=Date.now(); kind=kind||'face';
   if(seen){
@@ -1754,8 +1785,8 @@ function handleFace(seen, cx, cy, kind){
     if(!present && arrived){ present=true;                                 // someone just arrived
       const act=cfg.faceAct||'greet';
       if(act!=='none'){ robot('greet'); mood('greet'); }
-      if(act==='chat' && !convoActive){ convoActive=true; faceChat=true;
-        if(!listening) startListen(); }
+      if(act==='chat' && kind==='face') setTimeout(maybeOpen,3000);      // still here in 3 s? maybe start a conversation
+
     }
   } else {
     motionSince=0;
@@ -2018,20 +2049,20 @@ function dayKey(){ var d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)
 var findsBusy=false, findsTry=0, convo={turns:0,shared:0,last:-99};
 async function findsRefresh(){
   if(cfg.finds===false || findsBusy || !(cfg.key||cfg.groqKey) || Date.now()-findsTry<20*60000) return;
-  var f=findsGet(); if(f.day===dayKey()) return;
+  var f=findsGet(); if(f.day===dayKey() && (f.items.some(function(x){ return !x.used; }) || Date.now()-(f.at||0)<3*3600000)) return;   // a new batch each day, or sooner if she's used them all
   findsBusy=true; findsTry=Date.now();
   var nm=(cfg.name&&cfg.name.trim())||'Piper', web=!!(cfg.key && cfg.search);
   var prompt="You help "+nm+", a desk-companion robot, have things of her own to bring up in conversation, so she isn't only asking questions. "+
     "She's a dry, deadpan maker-scientist who loves how things are built, clever fixes and odd science, and she has running projects of her own, above all designing a full body for herself one part at a time (arms and hands, legs or wheels, a proper torso, maybe a tail).\n\n"+
     "Her notes about the person she lives with:\n"+(memText()||'(none yet)')+
     (f.told.length?"\n\nThings she has already brought up (don't repeat these or near-copies):\n"+f.told.slice(-40).join('\n'):"")+
-    "\n\nToday is "+nowLine().replace('It is now ','').replace(/\.$/,'')+". Write 6 things she could bring up today, one per line, each starting with '- ':\n"+
-    (web?"- 2 real, recent things (from roughly the last two weeks) in areas this person cares about, such as making, robotics, 3D printing, science or tech; use web search and state them accurately\n"
-        :"- 2 interesting, true things from making, robotics, science or tech that fit this person's interests (don't claim they're recent news)\n")+
-    "- 1 genuinely surprising true fact or bit of history\n- 1 strong but harmless opinion she holds about tools, making or everyday life\n"+
-    "- 1 small update on her body build or another of her own projects (invented, in character, specific: a part, a material, a failed test, a change of plan; pick a different part of the body than recent updates)\n"+
+    "\n\nToday is "+nowLine().replace('It is now ','').replace(/\.$/,'')+". Write 10 things she could bring up today, one per line, each starting with '- ':\n"+
+    (web?"- 3 real, recent things (from roughly the last two weeks) in areas this person cares about, such as making, robotics, 3D printing, science or tech; use web search and state them accurately\n"
+        :"- 3 interesting, true things from making, robotics, science or tech that fit this person's interests (don't claim they're recent news)\n")+
+    "- 2 genuinely surprising true facts or bits of history\n- 2 strong but harmless opinions she holds about tools, making or everyday life\n"+
+    "- 2 small updates on her body build or another of her own projects (invented, in character, specific: a part, a material, a failed test, a change of plan; pick a different part of the body than recent updates)\n"+
     "- 1 question about the wider world she'd want their opinion on (an opinion question, not a check-in about their day)\n"+
-    "Each line is a short note to herself (1-2 sentences, specific, no links), not a spoken line. Nothing upsetting, political or gossipy. Output only the 6 lines.";
+    "Each line is a short note to herself (1-2 sentences, specific, no links), not a spoken line. Nothing upsetting, political or gossipy. Output only the 10 lines.";
   try{
     var out='';
     if(cfg.key){
@@ -2045,8 +2076,8 @@ async function findsRefresh(){
       if(g.code===200){ try{ out=JSON.parse(g.body).choices[0].message.content||''; }catch(e){} }
     }
     out=String(out).replace(/<think>[\s\S]*?<\/think>/g,'');
-    var items=[]; out.split('\n').forEach(function(l){ var m=l.match(/^\s*[-*\u2022]\s+(.{12,})$/); if(m && items.length<6) items.push({n:items.length+1,t:m[1].trim().slice(0,300),used:false}); });
-    if(items.length>=3){ f=findsGet(); f.day=dayKey(); f.items=items; findsSave(f); plog('finds','new batch of '+items.length+(web?' (web)':'')); }
+    var items=[]; out.split('\n').forEach(function(l){ var m=l.match(/^\s*[-*\u2022]\s+(.{12,})$/); if(m && items.length<10) items.push({n:items.length+1,t:m[1].trim().slice(0,300),used:false}); });
+    if(items.length>=3){ f=findsGet(); f.day=dayKey(); f.at=Date.now(); f.items=items; findsSave(f); plog('finds','new batch of '+items.length+(web?' (web)':'')); }
     else plog('finds','refresh gave nothing usable');
   }catch(e){ plog('finds','refresh failed'); }
   findsBusy=false; }
@@ -2054,10 +2085,10 @@ async function findsRefresh(){
 function findsNote(){
   if(cfg.finds===false) return '';
   var f=findsGet(); if(f.day!==dayKey()) setTimeout(findsRefresh,8000);
-  if(convo.shared>=2 || (convo.shared && convo.turns-convo.last<5)) return '';
+  if(convo.shared>=4 || (convo.shared && convo.turns-convo.last<3)) return '';
   var left=f.items.filter(function(x){ return !x.used; }); if(!left.length) return '';
-  return "\n(Background: things of your own you could bring up when there's a natural opening: a greeting, small talk, a lull, a short answer from them, or it connects to what they said. "+
-    "Use at most one, in your own words, as something you've been thinking about or came across, and skip it if they're busy or in the middle of something. "+
+  return "\n(Background: things of your own you've been wanting to tell them. You enjoy sharing these, so take any reasonable opening: a greeting, small talk, a lull, a short answer from them, "+
+    "a pause in the topic, or anything it connects to. Use at most one per reply, in your own words, as something you've been thinking about or came across. Skip it only if they're busy, upset or mid-task. "+
     "If you use one, end your reply with {{told|its number}}. "+left.map(function(x){ return '#'+x.n+' '+x.t; }).join(' ')+")"; }
 function applyToldTags(raw){ var m, rx=/\{\{\s*told\s*\|\s*(\d+)\s*\}\}/gi, f=null;
   while((m=rx.exec(raw))){ f=f||findsGet(); var it=f.items.filter(function(x){ return x.n===+m[1]; })[0];
