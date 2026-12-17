@@ -1,0 +1,242 @@
+# ==================================================================================
+#  MABU SETTINGS FILE
+# ==================================================================================
+#  How to use:
+#   1. Fill in the values between the quotes on the lines you want to set.
+#   2. Save, send this file to the tablet by Bluetooth.
+#   3. In the app: gear menu > Import settings file.  Then tap "Delete the file
+#      from the tablet" (it holds your keys).
+#
+#  Rules (the file is JSON with comment lines allowed):
+#   - Lines starting with # are notes and are ignored.
+#   - Every setting line looks like:   "setting_name": "value",
+#     Keep the quotes and the comma at the end of the line.
+#   - Leave a value as "" to keep whatever the app already has.
+#   - Don't delete the { at the top or the } at the bottom.
+#   - Inside a value, don't use a plain " character (use ' instead).
+#   - Anything you can't set here can still be changed in the gear menu.
+# ==================================================================================
+{
+
+# ---------------- Keys and addresses -----------------------------------------------
+# Claude API key from console.anthropic.com (starts with sk-ant-)
+  "claude_api_key": "",
+
+# Google Cloud API key (starts with AIza). Used for her voice (Text-to-Speech) and her
+# hearing (Speech-to-Text). Both APIs must be enabled on the key's project.
+  "google_tts_key": "",
+
+# Groq API key (starts with gsk_), free from console.groq.com > API Keys.
+# Used for hearing with Whisper (see speech_input below).
+  "groq_key": "",
+
+# Address of the ESP32 that moves the head, including http://
+  "esp32_url": "",
+
+# ---------------- Who she is --------------------------------------------------------
+# Her name. Default: "Piper"
+  "name": "",
+
+# Who writes her replies:
+#   "claude"      = Claude (best personality, paid per use)
+#   "groq+claude" = Groq first (free), Claude when Groq is busy or a question needs live info
+#   "groq"        = Groq only (free)
+  "brain": "",
+
+# Claude model:  "claude-sonnet-5-5" (default, richer)  |  "claude-haiku-5-5" (fast, ~1/20 the price)
+#   |  "claude-opus-5-5" (deepest, ~40x price)
+  "model": "",
+
+# Groq chat model (when the brain uses Groq):  "llama-3.3-70b-versatile" (default)
+#   |  "openai/gpt-oss-120b" (smartest)  |  "meta-llama/llama-4-scout-17b-16e-instruct" (fastest)
+  "groq_chat_model": "",
+
+# Her whole personality, in your own words (replaces the preset text). Leave "" to keep.
+  "personality": "",
+
+# Extra instructions added on top of the personality, e.g. "Call me Sam. Keep jokes clean."
+  "additional_instructions": "",
+
+# How long her replies are:  "brief"  |  "normal"  |  "chatty"
+  "reply_length": "",
+
+# Let her look things up on the web (small fee per search):  "on"  |  "off"
+#   (The News button reads NPR, BBC and AP headlines; it only searches if none can be reached.)
+  "web_search": "",
+
+# ---------------- Voice out -------------------------------------------------------
+# Speak her replies:  "on"  |  "off"
+  "voice_replies": "",
+
+# Which voice:  "google" (natural Google voices)  |  "browser" (the tablet's built-in voice, free)
+  "voice_engine": "",
+
+# Google voice tier:
+#   "auto"    = Chirp 3 HD while it's free, then WaveNet while that's free, then built-in voice
+#   "chirp"   = always Chirp 3 HD (can be billed past the free tier)
+#   "wavenet" = always WaveNet   (can be billed past the free tier)
+  "google_voice_tier": "",
+
+# Voice names (easier to pick from the dropdowns in settings, with Preview).
+# Defaults: "en-US-Chirp3-HD-Despina" and "en-US-Wavenet-F"
+  "chirp_voice": "",
+  "wavenet_voice": "",
+
+# Volume, 0 to 100. Example: "70"
+  "volume": "",
+
+# ---------------- Hearing ---------------------------------------------------------
+# How you talk to her:
+#   "ptt"   = tap the cloud each time you want to talk
+#   "hands" = hands-free: after she answers she listens again on her own
+#   "wake"  = wake word: she listens on the tablet for her name, then hears your request
+  "conversation": "",
+
+# After she answers, how many seconds she keeps listening for a follow-up:
+#   "off"  |  "3"  |  "4"  |  "6" (default)  |  "8"  |  "10"
+  "follow_up_seconds": "",
+
+# How long a pause in your speech ends your turn (longer gives you room to think mid-sentence):
+#   "1"  |  "1.25"  |  "1.5" (default)  |  "2"  |  "2.5"      (needs app v1.40 or newer)
+  "listen_pause_seconds": "",
+
+# The word she listens for in "wake" mode. Default: "piper"
+  "wake_word": "",
+
+# How easily the wake word triggers:  "strict"  |  "normal" (default)  |  "loose"
+#   Strict ignores more TV/video chatter but you need to say her name clearly, after a short pause.
+  "wake_sensitivity": "",
+
+# How the wake word sounds, as ordinary English words, comma separated. The tablet's
+# word list has no "mabu", so it listens for these instead. Default for mabu:
+# "ma boo, mah boo". Not needed for "piper". Only needed for made-up names.
+  "wake_sounds_like": "",
+
+# Who turns your speech into text:
+#   "auto"   = Google while its 60 free minutes/month last, then Groq
+#   "google" = Google only (can be billed past the free minutes)
+#   "groq"   = Groq only (Whisper; free daily allowance)
+  "speech_input": "",
+
+# Groq Whisper model:  "whisper-large-v3-turbo" (faster, default)  |  "whisper-large-v3" (most accurate)
+  "groq_model": "",
+
+# ---------------- Screen ----------------------------------------------------------
+# Cloud color:  "mood" (shifts with emotion)  |  "175" teal  |  "192" aqua  |  "205" sky blue
+#   |  "235" indigo  |  "280" violet  |  "12" coral  |  "42" amber  |  "342" rose
+#   (every color still shifts gently with her mood)
+  "cloud_color": "",
+
+# Show the typing box at the bottom:  "on"  |  "off"
+  "show_text_box": "",
+
+# Show her words on screen while she speaks:  "on"  |  "off"
+  "show_her_words": "",
+
+# Weather and News buttons in the top-left corner:  "on"  |  "off"
+  "quick_buttons": "",
+
+# Memory between conversations: she keeps short notes about you (on the tablet only)
+# and picks up a recent chat after a restart:  "on" (default)  |  "off"
+  "memory": "",
+
+# After this many minutes with no conversation she naps: eyes closed, no following, screen dimmed.
+# Her name, a tap or a button wakes her.   "off"  |  "5"  |  "10"  |  "15" (default)  |  "30"  |  "60"
+  "nap_after_minutes": "",
+
+# Night mode: sleep and dim the screen overnight after 10 quiet minutes:  "on"  |  "off" (default)
+  "night_mode": "",
+# Night hours, 24-hour clock. Defaults "23:00" to "07:00"
+  "night_start": "",
+  "night_end": "",
+
+# Your calendars: private iCal (.ics) addresses, separated by spaces or commas. Read-only.
+# Google: calendar.google.com > Settings (gear) > pick the calendar > "Integrate calendar" >
+#   "Secret address in iCal format".  Outlook: Settings > Calendar > Shared calendars > Publish.
+#   iCloud: Calendar app > share icon next to the calendar > Public Calendar > copy link.
+# Treat these like passwords: anyone with the link can see your calendar.
+  "calendar_links": "",
+
+# ZIP code for the Weather button. Example: "10001"
+  "weather_zip": "",
+
+# ---------------- Wake word reply ------------------------------------------------------
+# When she hears "hey Piper" she answers with a quick "Yes?", "Uh huh?", "What's up?"... in her own voice.
+# The clips are made once and kept on the tablet, so they play instantly.  "on" (default) | "off" (just the chime)
+  "wake_reply": "",
+
+# ---------------- Radio, podcasts & music --------------------------------------------
+# Built in: BBC World Service, WNYC, WBUR, Hot 97, NPR News Now and the BBC Global News podcast.
+# Say "play BBC", "play the news", "play a jazz station", "play KEXP", "stop", "what's playing?",
+# or tap the radio button. Add your own as  Name = address  separated by semicolons.
+# Podcasts use the show's RSS feed address (she plays the newest episode and remembers where you stopped).
+# Example: "Planet Money = https://feeds.npr.org/510289/podcast.xml"
+  "podcasts": "",
+# Extra live streams (an .mp3 or .aac stream address). Example: "WVXU = https://..."
+# Browse ~50,000 stations at https://www.radio-browser.info  (copy a station's stream address from there).
+# Or just ask: "play KEXP", "play a jazz station". She finds it in that directory and keeps it in her list.
+  "radio_stations": "",
+# Show her built-in live stations in the list:  "on" (default)  |  "off" (only yours,
+# the ones she found for you, and the two news podcasts)
+  "built_in_stations": "",
+
+# ---------------- Updates from the PC ----------------------------------------------
+# Address of "Piper Update Server" on the desktop (D:\Mabu 2 Robot\Piper Update Server.bat).
+# While it's running, changes you make on Piper's settings page are written back into this file
+# (the previous version is kept in Settings\Backups). Changes made while it's off are sent next time.
+  "update_server": "",
+# Check the PC for a new app, face page or settings file:
+#   "on" at start-up and every 30 minutes  |  "off" only when you tap Check for updates
+  "auto_update": "",
+
+# ---------------- Movement (needs the latest ESP32 firmware) -----------------------
+# How much she moves:  "0" still  |  "1" calm  |  "2" lively
+  "movement": "",
+
+# Small idle movements during a conversation:  "on"  |  "off"
+  "idle_motion": "",
+
+# Seconds after the last interaction before idle movements stop. Example: "120"
+  "idle_timeout_seconds": "",
+
+# How far her head and eyes move:  "100" compact (old, centered)  |  "130" natural (default)
+#   |  "160" lively  |  "200" wide (big turns; still kept inside the factory's safe limits)
+  "range_of_motion": "",
+
+# Motion speed:  "100" snappy  |  "150" smooth  |  "200" extra smooth
+  "motion_smoothness": "",
+
+# Shortest time between blinks, in milliseconds:
+#   "2500" frequent  |  "6000" occasional  |  "12000" rare  |  "60000" almost never
+  "blink_gap_ms": "",
+
+# Blink speed:  "75" quick  |  "100" natural  |  "135" soft
+  "blink_speed": "",
+
+# ---------------- Camera following ------------------------------------------------
+# Follow people with the camera:  "on"  |  "off"
+  "face_tracking": "",
+
+# What to follow:  "both" (faces and movement, faces win)  |  "motion"  |  "face"
+  "follow": "",
+
+# Flip left/right if she looks the wrong way:  "on"  |  "off"
+  "mirror_gaze": "",
+
+# Flip up/down:  "on"  |  "off"
+  "flip_up_down": "",
+
+# Camera rotation:  "auto" (worked out from the first face)  |  "0"  |  "90"  |  "180"  |  "270"
+  "camera_rotation": "",
+
+# Camera centre (set by "Set center" on the Face & motion tab; leave blank and use that button)
+  "camera_center_x": "",
+  "camera_center_y": "",
+
+# How quickly the head turns to follow:  "60" relaxed  |  "100" responsive  |  "160" quick
+  "tracking_speed": "",
+
+# When she notices someone:  "none" (just look)  |  "greet" (look and greet)
+#   |  "chat" (greet and start listening)
+  "when_she_sees_someone": ""
+}

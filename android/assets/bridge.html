@@ -1,0 +1,151 @@
+<script>
+/* Native bridge — only runs inside the Mabu Android app (window.Android present).
+   In a regular browser this block does nothing, so the same page still works in Cromite. */
+(function(){
+  if(!(window.Android && Android.isNative)) return;
+  /* native TTS replaces the browser voice (WebView has no speechSynthesis) */
+  var spkN=0, spkDone=null;
+  basicSpeak=function(t,done){ t=(t==null?'':String(t)); if(!t){ setTimeout(done,0); return; }
+    spkN++; spkDone=done;
+    try{ if(Android.speakId) Android.speakId(t,spkN); else { Android.speak(t); } }catch(e){ spkDone=null; done(); } };
+  basicStop=function(){ spkDone=null; try{Android.stopSpeak();}catch(e){} };
+  window.__mabuSpeakStart=function(){};
+  /* volume: set the tablet's media volume; if it won't move (MDM lock), scale the voice in software instead */
+  sysVolume=function(pct){ var got=-1; try{ if(Android.setVolume) got=Android.setVolume(pct); }catch(e){}
+    var ok=(got>=0 && Math.abs(got-pct)<=8);
+    try{ if(Android.setTtsGain) Android.setTtsGain(ok?100:pct); }catch(e){}
+    return got; };
+  try{ applyVolume(); }catch(e){}
+  window.__mabuSpeakEnd=function(id){ if(id!==undefined && id!==('m'+spkN)) return;      // stale callback from an interrupted chunk
+    var d=spkDone; spkDone=null; if(d) d(); };
+
+  /* Speech input. Web Speech is absent in WebView, so: the tablet's own recognizer if it has one,
+     otherwise record here and send to Google Speech-to-Text with the Google key from settings. */
+  var listening=false, using='', nativeBroken=false, hands=false;
+  window.__mabuIsListening=function(){ return listening; };            // the page asks this (its own 'listening' is browser-only)
+  // end the exchange now: no more listening, no follow-up (used by "hush" taps and the mute button)
+  window.__mabuEndTurn=function(){ hands=false; follow=false;
+    if(listening){ try{ Android.stopListenCloud(0); }catch(e){} try{ Android.stopListen(); }catch(e){} listening=false; micBtn(false); quiet(false); }
+    wakeStop(); };
+  var ERR={1:'network timeout',2:'network error',3:'audio recording error',4:'recognition server error',5:'recognizer client error',8:'recognizer busy',9:'no microphone permission'};
+  function hasNative(){ try{ return !nativeBroken && !!Android.sttAvailable(); }catch(e){ return false; } }
+  function hasGoogle(){ return !!(cfg.gkey && Android.startListenCloud); }
+  function hasVosk(){ try{ return !!(Android.voskAvailable && Android.voskAvailable()); }catch(e){ return false; } }
+  function hasGroq(){ return !!(cfg.groqKey && Android.startListenGroq); }
+  /* who transcribes this utterance:
+     auto = Google while its free minutes last, then Groq;  google = Google only;  groq = Groq only.
+     (On-device Vosk is only used for the wake word.) */
+  function pickStt(){
+    var m=cfg.sttEngine||'auto'; if(m==='vosk') m='auto';
+    if(m==='google') return hasGoogle()?'google':'';
+    if(m==='groq') return hasGroq()?'groq':'';
+    if(hasGoogle() && sttGoogleFree()) return 'google';
+    if(hasGroq()) return 'groq';
+    if(hasNative()) return 'native';
+    return '';
+  }
+  function whyNone(){
+    var m=cfg.sttEngine||'auto';
+    if(m==='groq') return "Speech input is set to Groq, but there's no Groq key yet. Add it in settings (console.groq.com).";
+    if(m==='google') return "Speech input is set to Google, but there's no Google key yet. Add it in settings.";
+    if(!cfg.gkey && !cfg.groqKey) return "No way to hear you yet. Add a Google or Groq key in settings.";
+    if(!sttGoogleFree()) return "This month's free Google speech minutes are used up. Add a free Groq key in settings to keep going.";
+    return "Voice input is unavailable on this device.";
+  }
+  /* keep the head still while she listens (motor noise confuses the end-of-speech detection), then give it back */
+  function quiet(on){ holdStill=!!on; if(!cfg.bot) return;
+    fetch(cfg.bot+'/hold?on='+(on?1:0),{mode:'no-cors'}).catch(function(){});      // freeze every motor while she listens
+    if(!on) robotWake(); }
+  function startMic(){
+    var isFollow=follow; follow=false;
+    if(window.micMuted){ hands=false; caption('Mic is off. Tap the mic button to turn it back on.'); fadeCaption(2500); return; }
+    try{ Android.setNoSpeechMs(isFollow?((cfg.followUp!=null?+cfg.followUp:6)*1000):8000); }catch(e){}
+    try{ if(Android.setEndPauseMs) Android.setEndPauseMs(Math.round((cfg.endPause!=null?+cfg.endPause:1.5)*1000)); }catch(e){}
+    stopSpeaking(); wakeStop();
+    using=pickStt();
+    if(!using){ hands=false; caption(whyNone()); return; }
+    listening=true; micBtn(true); caption('Listening…'); quiet(true);
+    try{
+      if(using==='google') Android.startListenCloud(cfg.gkey);
+      else if(using==='groq'){ try{ Android.setGroqModel(cfg.groqModel||'whisper-large-v3-turbo'); }catch(e){} Android.startListenGroq(cfg.groqKey); }
+      else Android.startListen();
+    }catch(e){ listening=false; micBtn(false); quiet(false); caption('Voice input failed to start.'); }
+  }
+  /* ---- wake word: Vosk on the tablet listens only for the wake phrases; nothing leaves the tablet until it hears one ---- */
+  var wakeOn=false, wakeFails=0;
+  function wakePhrases(){ var w=String(cfg.wake||'piper').toLowerCase().trim(), list=[w];
+    var s=String(cfg.wakeSounds||'').toLowerCase();
+    if(!s && w==='mabu') s='ma boo, mah boo';                     // "mabu" isn't in the small model's dictionary; these sound the same
+    s.split(',').forEach(function(x){ x=x.trim().replace(/[^a-z' ]/g,''); if(x && list.indexOf(x)<0) list.push(x); });
+    return list; }
+  function wakeWanted(){ return !window.micMuted && cfg.convo==='wake' && !!Android.startWake && hasVosk() && !listening && !hands && !sq && !curAudio &&
+    E('off').style.display==='none' && !E('cfg').classList.contains('open') && wakeFails<5; }
+  function wakeStart(){ var ph=wakePhrases(); try{ Android.setWakeSensitivity(cfg.wakeSens!=null?+cfg.wakeSens:1); }catch(e){}
+    try{ wakeOn=!!Android.startWake(JSON.stringify(ph.concat(['[unk]'])), ph.join(',')); }catch(e){ wakeOn=false; } }
+  function wakeStop(){ if(wakeOn){ wakeOn=false; try{ Android.stopWake(); }catch(e){} } }
+  setInterval(function(){ var want=false; try{ want=wakeWanted(); }catch(e){}
+    if(want && !wakeOn) wakeStart(); else if(!want && wakeOn) wakeStop(); },700);
+  window.__mabuWake=function(){ wakeOn=false; wakeFails=0;
+    try{ Android.chime(); }catch(e){}
+    mood('curious'); hands=true; startMic(); };
+  window.__mabuWakeErr=function(m){ wakeOn=false; wakeFails++; if(wakeFails>=5) caption('Wake word stopped: '+m); };
+  toggleMic=function(){
+    if(listening){
+      if(using==='google'){ try{Android.stopListenCloud(1);}catch(e){} caption('Got it…'); }       // tap again = I'm done talking
+      else if(using==='groq'){ try{Android.stopListenCloud(1);}catch(e){} caption('Got it…'); }
+      else { try{Android.stopListen();}catch(e){} listening=false; micBtn(false); quiet(false); caption('(stopped)'); }
+      hands=false; return; }
+    startMic();
+  };
+  var follow=false;
+  relisten=function(){ if(!hands || window.micMuted){ hands=false; return; }
+    var secs=(cfg.followUp!=null?+cfg.followUp:6);
+    if(!secs){ hands=false; if(cfg.convo==='wake') caption('(say "'+(cfg.wake||'piper')+'" when you need me)'); fadeCaption(2500); return; }
+    setTimeout(function(){ if(hands && !listening && !sq && !curAudio){ follow=true; startMic(); } },900); };   // let her voice fully die away first
+  window.__mabuListen=function(s){ if(s===2) caption('Got it…'); };
+  window.__mabuLevel=function(n){};
+  window.__mabuPartial=function(t){ if(listening && t) caption(String(t)); };
+  window.__mabuHeard=function(t){ listening=false; micBtn(false); quiet(false);
+    t=(t==null?'':String(t)).trim();
+    if(t && soundsLikeHerself(t)) t='';                                   // that was her own voice coming back: ignore it
+    if(t){ if(STOP_RX && STOP_RX.test(t)){ hands=false; caption('(okay)'); fadeCaption(1500); return; }
+      if(SLEEP_RX.test(t)){ hands=false; ask(t); return; }
+      hands=(cfg.convo==='hands'||cfg.convo==='wake'||faceChat);
+      E('msg').value=t; ask(t); setTimeout(function(){ if(E('msg').value===t) E('msg').value=''; },1800); }
+    else if(hands){ hands=false; caption(cfg.convo==='wake'?('(say "'+(cfg.wake||'piper')+'" when you need me)'):'(going quiet — tap the cloud to talk)'); fadeCaption(3000); }
+    else caption("Didn't catch that — tap the cloud to try again."); };
+  window.__mabuSttErr=function(code){                      // the tablet's own recognizer failed
+    if(code===6||code===7){ window.__mabuHeard(''); return; }
+    listening=false; micBtn(false); quiet(false); nativeBroken=true;
+    if(pickStt()){ startMic(); return; }
+    hands=false;
+    caption("The tablet's speech recognizer failed ("+(ERR[code]||('error '+code))+"). Add a Google API key in settings to use Google speech recognition instead."); };
+  window.__mabuSttFail=function(msg){ listening=false; hands=false; micBtn(false); quiet(false); caption(String(msg||'Voice input failed.')); };
+  window.__mabuSttUsed=function(secs,why,ms){ sttBump(secs); TT.rec=secs; TT.why=why; TT.stt=ms; TT.eng='Google'; };
+  window.__mabuSttTime=function(secs,why,ms,eng){ TT.rec=secs; TT.why=why; TT.stt=ms; TT.eng=eng||'on-device'; };   // not counted against Google's free minutes
+  setInterval(function(){ var el=E('voskInfo'); if(!el || !E('cfg').classList.contains('open')) return;
+    var t=''; try{ t=String(Android.voskInfo?Android.voskInfo():'not in this build'); }catch(e){} el.textContent='On-device speech (wake word): '+t; },1000);
+  /* face tracking: the tablet's WebView can't run the in-page detector, so the app watches the camera natively */
+  if(Android.startFace){
+    var faceOn=false;
+    startFace=function(){ if(faceOn) return;
+      try{ if(Android.setTrackMode) Android.setTrackMode(cfg.trackMode||'both'); }catch(x){}
+      try{ if(Android.setCamRotation) Android.setCamRotation(cfg.camRot!=null?cfg.camRot:-1); }catch(x){}
+      var e=''; try{ e=String(Android.startFace()||''); }catch(x){ e=String(x); }
+      if(e){ caption('Face tracking could not start: '+e); cfg.face=false; return; }
+      faceOn=true; };
+    stopFace=function(){ if(faceOn){ try{Android.stopFace();}catch(e){} faceOn=false; }
+      if(present && cfg.bot) fetch(cfg.bot+'/look?x=0&y=0',{mode:'no-cors'}).catch(function(){});
+      present=false; if(faceChat){ faceChat=false; convoActive=false; stopListen(); } };
+    window.__mabuFace=function(k,cx,cy){ if(!faceOn) return; try{ handleFace(!!k,cx,cy,k===2?'motion':'face'); }catch(e){} };
+    /* "start chatting when she sees someone" uses the app's own listening */
+    startListen=function(){ hands=true; if(!listening) startMic(); };
+    stopListen=function(){ hands=false; if(listening){ try{ if(using==='google') Android.stopListenCloud(0); else if(using==='groq') Android.stopListenCloud(0); else Android.stopListen(); }catch(e){} listening=false; micBtn(false); quiet(false); } };
+    setInterval(function(){ var el=E('faceDiag'); if(!el || !E('cfg').classList.contains('open')) return;
+      var t=''; try{ t=String(Android.faceInfo()||''); }catch(e){} el.textContent=faceOn?('Camera: '+t):''; },1000);
+    if(cfg.face) setTimeout(function(){ if(cfg.face) startFace(); },600);
+  }
+  try{ if(window.showUpdInfo) showUpdInfo(); else if(E('appVer')) E('appVer').textContent='App v'+(Android.appVersion?Android.appVersion():'?'); }catch(e){}
+  try{ caption("Hi — tap the cloud to talk."); }catch(e){}
+})();
+</script>

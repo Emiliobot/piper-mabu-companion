@@ -1,0 +1,11 @@
+# never commit these
+secrets.h
+mabu_settings.txt
+Settings/
+Logs/
+*.log
+*.keystore
+*.jks
+# build output
+build/
+*.apk
