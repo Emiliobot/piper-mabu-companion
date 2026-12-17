@@ -1754,7 +1754,7 @@ function calibrateCenter(){
 // seen=something to look at this tick; cx/cy = its center 0..1; kind='face' or 'motion'
 // "Greet & start a conversation": when you settle in front of her she opens with something she's been wanting to tell you,
 // but only now and then (at most once per chat_every_minutes, and not if you've talked recently), never at night or while busy
-var lastOpen=0, openListen=false;
+var lastOpen=0, openListen=false, nodAt=0;
 function openWhyNot(){ var gap=(cfg.chatGap||60)*60000;
   if(!present || lastKind!=='face' || Date.now()-lastSeen>1200) return 'gone';
   if(Date.now()-lastOpen<gap) return 'too soon since the last one';
@@ -1765,6 +1765,7 @@ function openWhyNot(){ var gap=(cfg.chatGap||60)*60000;
   return ''; }
 function maybeOpen(){ var why=openWhyNot(); if(why){ if(why!=='gone') plog('chat','no opener: '+why); return; }
   lastOpen=Date.now(); convo={turns:0,shared:0,last:-99};
+  if(Date.now()-nodAt>5000){ try{ robot('greet'); mood('greet'); }catch(e){} nodAt=Date.now(); }   // a nod as she starts talking, unless she just gave one
   var f=findsGet(), left=f.items.filter(function(x){ return !x.used; }), it=left.length?left[Math.floor(Math.random()*Math.min(3,left.length))]:null;
   plog('chat','opening a conversation'+(it?' with something to share':''));
   openListen=true; faceChat=true; convoActive=true;
@@ -1775,7 +1776,7 @@ function maybeOpen(){ var why=openWhyNot(); if(why){ if(why!=='gone') plog('chat
 function handleFace(seen, cx, cy, kind){
   const now=Date.now(); kind=kind||'face';
   if(seen){
-    lastSeen=now; lastKind=kind;
+    var away=now-(lastSeen||0); lastSeen=now; lastKind=kind;            // away: how long nobody was in view before this
     if(cfg.bot && !holdStill && now-lastLook>65){ lastLook=now;           // stream gaze at up to ~15 Hz
       lastCx=cx; lastCy=cy;
       let x=(cx-0.5-(cfg.camCx||0))*200, y=(cy-0.5-(cfg.camCy||0))*200; if(cfg.faceFlip) x=-x; if(cfg.faceFlipY) y=-y;
@@ -1784,7 +1785,7 @@ function handleFace(seen, cx, cy, kind){
     const arrived = kind==='face' || (now-motionSince>1500);                // a passer-by gets looked at; someone who stays gets greeted
     if(!present && arrived){ present=true;                                 // someone just arrived
       const act=cfg.faceAct||'greet';
-      if(act!=='none'){ robot('greet'); mood('greet'); }
+      if(act!=='none' && (act!=='chat' || away>10*60000)){ robot('greet'); mood('greet'); nodAt=now; }   // in chat mode, only nod after a real absence (or when she opens a conversation)
       if(act==='chat' && kind==='face') setTimeout(maybeOpen,3000);      // still here in 3 s? maybe start a conversation
 
     }
