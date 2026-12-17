@@ -129,6 +129,12 @@ public class MainActivity extends Activity {
     // audio said right after the wake word ("hey piper, what's the news"), handed to the next cloud recording
     private volatile short[] preRoll = null;
     private volatile long preRollAt = 0;
+    // the wake listener's open mic, handed straight to the cloud recorder so nothing said during the switch is lost
+    private final Object handLock = new Object();
+    private AudioRecord handAr = null;
+    private short[] handBuf = null;
+    private int handLen = 0;
+    private boolean handClaimed = false, handDone = false;
     private volatile boolean voskRec = false;
     private volatile boolean voskStop = false;
     private volatile boolean voskCancel = false;
@@ -2013,6 +2019,7 @@ public class MainActivity extends Activity {
 
     public void stopWakeNow() {
         this.wakeStop = true;
+        synchronized (this.handLock) { if (this.handAr != null) return; }   // mid-handoff: the cloud recorder takes that mic over
         Thread thread = this.wakeThread;
         if (thread == null || thread == Thread.currentThread()) {
             return;
@@ -2140,11 +2147,48 @@ public class MainActivity extends Activity {
                 hit = true;
                 break;
             }
+            rec.close();
+            rec = null;
+            short[] pr = this.preRoll;
+            if (hit && pr != null && !this.wakeStop) {
+                // they kept talking: keep this mic running and hand it to the cloud recorder (no gap between the two)
+                this.preRoll = null;
+                AudioRecord mine = ar;
+                ar = null;
+                synchronized (this.handLock) {
+                    this.handBuf = new short[pr.length + 16000 * 4];
+                    System.arraycopy(pr, 0, this.handBuf, 0, pr.length);
+                    this.handLen = pr.length;
+                    this.handClaimed = false;
+                    this.handDone = false;
+                    this.handAr = mine;
+                }
+                eval("window.__mabuWake&&window.__mabuWake(1)");        // (wakeRun stays set until the handoff ends, so no second wake mic opens)
+                long t0 = System.currentTimeMillis();
+                short[] b = new short[320];
+                while (System.currentTimeMillis() - t0 < 3000) {
+                    int n = mine.read(b, 0, b.length);
+                    if (n <= 0) break;
+                    synchronized (this.handLock) {
+                        if (this.handLen + n > this.handBuf.length) this.handBuf = java.util.Arrays.copyOf(this.handBuf, this.handBuf.length + 16000 * 2);
+                        System.arraycopy(b, 0, this.handBuf, this.handLen, n);
+                        this.handLen += n;
+                        if (this.handClaimed) break;
+                    }
+                }
+                boolean claimed;
+                synchronized (this.handLock) {
+                    claimed = this.handClaimed;
+                    if (!claimed) { this.handAr = null; this.handBuf = null; }
+                    this.handDone = true;
+                    this.handLock.notifyAll();
+                }
+                if (!claimed) { try { mine.stop(); } catch (Throwable ignored) { } mine.release(); }
+                return;
+            }
             try { ar.stop(); } catch (Throwable ignored) { }
             ar.release();
             ar = null;
-            rec.close();
-            rec = null;
             this.wakeRun = false;
             if (hit && !this.wakeStop) eval("window.__mabuWake&&window.__mabuWake(" + (this.wakeTalking ? 1 : 0) + ")");
         } catch (Throwable th) {
@@ -2272,6 +2316,22 @@ public class MainActivity extends Activity {
         this.preRoll = null;
         this.prBuf = (pr != null && System.currentTimeMillis() - this.preRollAt < 5000) ? pr : null;
         this.prPos = 0;
+        AudioRecord handed = null;                     // take over the wake listener's mic, with everything it heard since the name
+        synchronized (this.handLock) {
+            if (this.handAr != null) {
+                this.handClaimed = true;
+                long w0 = System.currentTimeMillis();
+                while (!this.handDone && System.currentTimeMillis() - w0 < 600) { try { this.handLock.wait(100); } catch (InterruptedException ignored) { } }
+                if (this.handDone && this.handAr != null) {
+                    handed = this.handAr;
+                    this.prBuf = java.util.Arrays.copyOf(this.handBuf, this.handLen);
+                    this.prPos = 0;
+                    eval("window.__mabuLog&&window.__mabuLog('wake','mic handed over with " + (this.handLen / 1600) / 10.0 + " s already heard')");
+                }
+                this.handAr = null;
+                this.handBuf = null;
+            }
+        }
         String str2;
         double d;
         int i;
@@ -2282,6 +2342,7 @@ public class MainActivity extends Activity {
         int i2 = 0;
         try {
             int minBufferSize = AudioRecord.getMinBufferSize(16000, 16, 2);
+            if (handed != null) audioRecord2 = handed;
             if (minBufferSize > 0) {
                 int[] iArr = {6, 1};
                 int i3 = 0;
@@ -2299,7 +2360,7 @@ public class MainActivity extends Activity {
                     audioRecord2 = audioRecord;
                 }
                 if (audioRecord2 != null) {
-                    noiseSuppress(audioRecord2);
+                    if (handed == null) noiseSuppress(audioRecord2);
                     audioRecord2.startRecording();
                     if (audioRecord2.getRecordingState() == 3) {
                         eval("window.__mabuListen&&window.__mabuListen(1)");
