@@ -2078,14 +2078,14 @@ async function findsRefresh(){
   try{
     var out='', why='';
     if(cfg.key){
-      var body={model:'claude-haiku-5-5',max_tokens:1500,messages:[{role:'user',content:prompt}]};
+      var body={model:'claude-haiku-5-5',max_tokens:6000,messages:[{role:'user',content:prompt}]};   // room for the search results and the list (1500 ran out)
       if(web) body.tools=[{type:"web_search_20250305",name:"web_search",max_uses:3}];
       var r=await fetchWithTimeout("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":cfg.key,
         "anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(body)},60000);
       if(r.ok){ var j=await r.json(); out=(j.content||[]).filter(function(b){ return b.type==='text'; }).map(function(b){ return b.text; }).join(''); why='claude '+(j.stop_reason||'ok'); }
       else why='claude HTTP '+r.status;
     } else {
-      var g=await groqPost({model:cfg.groqChat||'llama-3.3-70b-versatile',messages:[{role:'user',content:prompt}],max_tokens:900,temperature:0.9});
+      var g=await groqPost({model:cfg.groqChat||'llama-3.3-70b-versatile',messages:[{role:'user',content:prompt}],max_tokens:2500,temperature:0.9});
       if(g.code===200){ try{ out=JSON.parse(g.body).choices[0].message.content||''; }catch(e){} } why='groq '+g.code;
     }
     out=String(out).replace(/<think>[\s\S]*?<\/think>/g,'');
