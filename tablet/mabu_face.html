@@ -1576,8 +1576,8 @@ function stopSpeaking(){ sq=null; basicStop(); if(curAudio){try{curAudio.pause()
 function speechBegin(){ stopSpeaking(); sq={items:[],playing:false,closed:false,started:false}; return sq; }
 function speechAdd(q,text){ if(!q||q!==sq)return; text=(text||'').trim(); if(!text)return;
   const it={text:text}; if(cfg.voiceEngine==='google' && cfg.gkey) it.p=Promise.race([googleSynth(text).catch(function(){ return null; }).then(function(u){ it.done=true; return u; }),
-    new Promise(function(r){ setTimeout(function(){ if(!it.done){ TT.fallbacks=(TT.fallbacks||0)+1; plog('voice','Google voice took >8 s; built-in voice used for a sentence'); } r(null); },8000); })]);
-  // (audio is fetched right away; a request that hangs for 8 s falls back to the built-in voice)
+    new Promise(function(r){ setTimeout(function(){ if(!it.done){ TT.fallbacks=(TT.fallbacks||0)+1; plog('voice','Google voice took >13 s; built-in voice used for a sentence'); } r(null); },13000); })]);
+  // (audio is fetched right away; a sentence still without audio after 13 s falls back to the built-in voice)
   TT.sent=(TT.sent||0)+1; TT.chars=(TT.chars||0)+text.length;
   q.items.push(it); speechPump(q); }
 function speechEnd(q){ if(!q||q!==sq)return; q.closed=true; speechPump(q); }
@@ -1640,16 +1640,27 @@ function pickGoogleVoice(len){
 async function googleSynth(t){
   const v=pickGoogleVoice(t.length);
   if(!v) return null;                                           // free tiers spent -> built-in voice (never charged)
-  try{
-    const r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(cfg.gkey),{
-      method:'POST', headers:{'content-type':'application/json'},
-      body:JSON.stringify({ input:{text:t}, voice:{languageCode:v.lang,name:v.name}, audioConfig:{audioEncoding:'MP3'} }) });
-    if(!r.ok){ const b=await r.text().catch(()=>''); var gm=''; try{ gm=JSON.parse(b).error.message; }catch(e){} caption('(Google voice error '+r.status+(gm?': '+gm.slice(0,160):'')+')'); return null; }
-    const j=await r.json();
-    if(!j.audioContent) return null;
-    ttsBump(v.tier,t.length);                                   // count only a successful synth
-    return 'data:audio/mp3;base64,'+j.audioContent;
-  }catch(e){ return null; }                                     // network/CORS -> built-in voice
+  const body=JSON.stringify({ input:{text:t}, voice:{languageCode:v.lang,name:v.name}, audioConfig:{audioEncoding:'MP3'} });
+  const once=async function(){                                  // -> {url} | {err, retry}
+    try{
+      const r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(cfg.gkey),{method:'POST', headers:{'content-type':'application/json'}, body:body});
+      if(!r.ok){ const bt=await r.text().catch(()=>''); var gm=''; try{ gm=JSON.parse(bt).error.message; }catch(e){}
+        return {err:r.status, msg:gm, retry:(r.status===429||r.status>=500)}; }
+      const j=await r.json();
+      return j.audioContent?{url:'data:audio/mp3;base64,'+j.audioContent}:{err:'empty'};
+    }catch(e){ return {err:'network', retry:true}; } };
+  // the tablet's network sometimes stalls ~5 s on a lookup; rather than wait it out, a second request goes out
+  // after 5.5 s and whichever answers first is used (this old WebView can't cancel the stuck one)
+  const t0=Date.now();
+  let res=await new Promise(function(resolve){ var settled=false, pending=1, hedged=false, last=null;
+    function done(x){ pending--; if(settled) return; if(x&&x.url){ settled=true; resolve(x); return; } last=x; if(pending===0 && hedged){ settled=true; resolve(last); } else if(pending===0 && !hedged){ settled=true; resolve(last); } }
+    once().then(done);
+    setTimeout(function(){ if(settled) return; hedged=true; pending++; plog('voice','Google voice slow (>5.5 s); sent a backup request'); once().then(done); },5500); });
+  if(res && !res.url && res.retry){ await new Promise(function(r){ setTimeout(r,500); }); plog('voice','Google voice '+res.err+'; retrying once'); res=await once(); }
+  if(res && res.url){ ttsBump(v.tier,t.length); if(Date.now()-t0>4000) plog('voice','Google voice answered after '+(Date.now()-t0)+'ms'); return res.url; }   // count only a successful synth
+  if(res){ plog('voice','Google voice failed: '+res.err+(res.msg?' ('+String(res.msg).slice(0,80)+')':''));
+    if(typeof res.err==='number') caption('(Google voice error '+res.err+(res.msg?': '+String(res.msg).slice(0,160):'')+')'); }
+  return null;                                                  // -> built-in voice for this sentence
 }
 let voices=[],chosenVoice=null;
 function pickVoice(){ if(!voices.length)return;
@@ -2047,12 +2058,12 @@ function remContext(text){ if(!REM_TALK_RX.test(text||'') && !(remFired && Date.
 function findsGet(){ try{ var f=JSON.parse(localStorage.mabu_finds||'null'); if(f&&Array.isArray(f.items)){ if(!Array.isArray(f.told)) f.told=[]; return f; } }catch(e){} return {day:'',items:[],told:[]}; }
 function findsSave(f){ try{ localStorage.mabu_finds=JSON.stringify(f); }catch(e){} }
 function dayKey(){ var d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
-var findsBusy=false, findsTry=0, convo={turns:0,shared:0,last:-99};
+var findsBusy=false, findsRetry=false, findsTry=0, convo={turns:0,shared:0,last:-99};
 async function findsRefresh(){
   if(cfg.finds===false || findsBusy || !(cfg.key||cfg.groqKey) || Date.now()-findsTry<20*60000) return;
   var f=findsGet(); if(f.day===dayKey() && (f.items.some(function(x){ return !x.used; }) || Date.now()-(f.at||0)<3*3600000)) return;   // a new batch each day, or sooner if she's used them all
   findsBusy=true; findsTry=Date.now();
-  var nm=(cfg.name&&cfg.name.trim())||'Piper', web=!!(cfg.key && cfg.search);
+  var nm=(cfg.name&&cfg.name.trim())||'Piper', web=!!(cfg.key && cfg.search && !findsRetry);   // the retry skips web search
   var prompt="You help "+nm+", a desk-companion robot, have things of her own to bring up in conversation, so she isn't only asking questions. "+
     "She's a dry, deadpan maker-scientist who loves how things are built, clever fixes and odd science, and she has running projects of her own, above all designing a full body for herself one part at a time (arms and hands, legs or wheels, a proper torso, maybe a tail).\n\n"+
     "Her notes about the person she lives with:\n"+(memText()||'(none yet)')+
@@ -2065,22 +2076,23 @@ async function findsRefresh(){
     "- 1 question about the wider world she'd want their opinion on (an opinion question, not a check-in about their day)\n"+
     "Each line is a short note to herself (1-2 sentences, specific, no links), not a spoken line. Nothing upsetting, political or gossipy. Output only the 10 lines.";
   try{
-    var out='';
+    var out='', why='';
     if(cfg.key){
       var body={model:'claude-haiku-5-5',max_tokens:1500,messages:[{role:'user',content:prompt}]};
       if(web) body.tools=[{type:"web_search_20250305",name:"web_search",max_uses:3}];
       var r=await fetchWithTimeout("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":cfg.key,
         "anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(body)},60000);
-      if(r.ok){ var j=await r.json(); out=(j.content||[]).filter(function(b){ return b.type==='text'; }).map(function(b){ return b.text; }).join(''); }
+      if(r.ok){ var j=await r.json(); out=(j.content||[]).filter(function(b){ return b.type==='text'; }).map(function(b){ return b.text; }).join(''); why='claude '+(j.stop_reason||'ok'); }
+      else why='claude HTTP '+r.status;
     } else {
       var g=await groqPost({model:cfg.groqChat||'llama-3.3-70b-versatile',messages:[{role:'user',content:prompt}],max_tokens:900,temperature:0.9});
-      if(g.code===200){ try{ out=JSON.parse(g.body).choices[0].message.content||''; }catch(e){} }
+      if(g.code===200){ try{ out=JSON.parse(g.body).choices[0].message.content||''; }catch(e){} } why='groq '+g.code;
     }
     out=String(out).replace(/<think>[\s\S]*?<\/think>/g,'');
-    var items=[]; out.split('\n').forEach(function(l){ var m=l.match(/^\s*[-*\u2022]\s+(.{12,})$/); if(m && items.length<10) items.push({n:items.length+1,t:m[1].trim().slice(0,300),used:false}); });
-    if(items.length>=3){ f=findsGet(); f.day=dayKey(); f.at=Date.now(); f.items=items; findsSave(f); plog('finds','new batch of '+items.length+(web?' (web)':'')); }
-    else plog('finds','refresh gave nothing usable');
-  }catch(e){ plog('finds','refresh failed'); }
+    var items=[]; out.split('\n').forEach(function(l){ var m=l.replace(/\*\*/g,'').match(/^\s*(?:[-*\u2022]|\d{1,2}[.)])\s+(.{12,})$/); if(m && items.length<10) items.push({n:items.length+1,t:m[1].trim().slice(0,300),used:false}); });
+    if(items.length>=3){ findsRetry=false; f=findsGet(); f.day=dayKey(); f.at=Date.now(); f.items=items; findsSave(f); plog('finds','new batch of '+items.length+(web?' (web)':'')); }
+    else { plog('finds','refresh gave nothing usable ('+why+', '+items.length+' lines)'); if(web && !findsRetry){ findsRetry=true; findsTry=0; findsBusy=false; setTimeout(findsRefresh,20000); return; } }
+  }catch(e){ plog('finds','refresh failed ('+(e&&e.name||'error')+')'); }
   findsBusy=false; }
 // offered quietly with each message; she uses at most two a conversation, spaced out, and only when there's an opening
 function findsNote(){
