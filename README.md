@@ -7,6 +7,8 @@ tablet or replacing the original electronics.
 
 ![Piper](docs/photos/piper.jpg)
 
+**▶ [Watch Piper in action](https://www.youtube.com/shorts/cbg2w9lsb0A)** (YouTube Short)
+
 ![architecture](docs/architecture.svg)
 
 ![Piper's face](docs/screens/face-talking.png)
