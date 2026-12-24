@@ -103,8 +103,9 @@
 # The word she listens for in "wake" mode. Default: "piper"
   "wake_word": "",
 
-# How easily the wake word triggers:  "strict"  |  "normal" (default)  |  "loose"
+# How easily the wake word triggers:  "strict"  |  "normal" (default)  |  "loose"  |  "very loose"
 #   Strict ignores more TV/video chatter but you need to say her name clearly, after a short pause.
+#   Very loose is for noisy rooms (TV, music); expect the odd false wake.
   "wake_sensitivity": "",
 
 # How the wake word sounds, as ordinary English words, comma separated. The tablet's

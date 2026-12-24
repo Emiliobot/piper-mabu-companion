@@ -129,6 +129,8 @@ public class MainActivity extends Activity {
     // audio said right after the wake word ("hey piper, what's the news"), handed to the next cloud recording
     private volatile short[] preRoll = null;
     private volatile long preRollAt = 0;
+    private volatile double wakeMaxLen = 1.6d;              // longest a wake call can take, in seconds
+    private long wakeMissLog = 0;                           // rate-limits the "heard the name but skipped it" log
     // the wake listener's open mic, handed straight to the cloud recorder so nothing said during the switch is lost
     private final Object handLock = new Object();
     private AudioRecord handAr = null;
@@ -1207,12 +1209,18 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setWakeSensitivity(int i) {
+            MainActivity.this.wakeMaxLen = 1.6d;
             if (i <= 0) {
                 MainActivity.this.wakeConf = 0.88d;
                 MainActivity.this.wakePause = 0.35d;
-            } else if (i >= 2) {
-                MainActivity.this.wakeConf = 0.6d;
-                MainActivity.this.wakePause = 0.75d;
+            } else if (i >= 3) {                       // very loose: noisy rooms; the quiet-before check is effectively off
+                MainActivity.this.wakeConf = 0.45d;
+                MainActivity.this.wakePause = 1.1d;
+                MainActivity.this.wakeMaxLen = 2.2d;
+            } else if (i == 2) {
+                MainActivity.this.wakeConf = 0.55d;
+                MainActivity.this.wakePause = 0.85d;
+                MainActivity.this.wakeMaxLen = 1.9d;
             } else {
                 MainActivity.this.wakeConf = 0.75d;
                 MainActivity.this.wakePause = 0.5d;
@@ -2035,6 +2043,13 @@ public class MainActivity extends Activity {
     //   2) the room was quieter just before the name than during it (a call, not a word inside a sentence),
     //   3) the call itself is short.
     // Then it tells the page whether the person is already talking again, so the "yes?" can be skipped.
+    private void wakeMiss(String why, double conf) {         // heard the name but a check rejected it: log why (no audio or words)
+        long now = System.currentTimeMillis();
+        if (now - this.wakeMissLog < 2500) return;
+        this.wakeMissLog = now;
+        eval("window.__mabuLog&&window.__mabuLog('wake','heard the name but skipped it: " + why + ", confidence " + Math.round(conf * 100) + "%')");
+    }
+
     public void wakeListen(String grammar, String phrasesCsv) {
         Recognizer rec = null;
         AudioRecord ar = null;
@@ -2061,7 +2076,7 @@ public class MainActivity extends Activity {
             this.preRoll = null;
             rec.setWords(true);
             float[] lvl = new float[600];             // last 60 s of chunk levels (RMS)
-            int chunk = 0;
+            int chunk = 0, lastFinal = 0;
             boolean hit = false;
             while (!this.wakeStop) {
                 int n = ar.read(buf, 0, buf.length);
@@ -2072,8 +2087,11 @@ public class MainActivity extends Activity {
                 chunk++;
                 for (int i = 0; i < n; i++) ring[(int) ((tot + i) % ring.length)] = buf[i];
                 tot += n;
-                if (!rec.acceptWaveForm(buf, n)) continue;
-                JSONObject res = new JSONObject(rec.getResult());
+                String rs;
+                if (rec.acceptWaveForm(buf, n)) { rs = rec.getResult(); lastFinal = chunk; }
+                else if (chunk - lastFinal >= 60) { rs = rec.getFinalResult(); lastFinal = chunk; }   // 6 s without a pause (TV, music): look at it anyway
+                else continue;
+                JSONObject res = new JSONObject(rs);
                 JSONArray words = res.optJSONArray("result");
                 if (words == null || words.length() == 0) continue;
                 String text = res.optString("text", "");
@@ -2082,10 +2100,7 @@ public class MainActivity extends Activity {
                 for (int w = 0; w < words.length(); w++) {
                     JSONObject o = words.getJSONObject(w);
                     String word = o.optString("word");
-                    if ("[unk]".equals(word)) {
-                        if (wStart < 0) { unk++; if (callStart < 0) callStart = o.optDouble("start"); }   // words after the name are the request, not a reason to reject it
-                        continue;
-                    }
+                    if ("[unk]".equals(word)) continue;
                     for (String p : phrases) {
                         String[] pw = p.trim().split("\\s+");
                         if (pw.length > 0 && pw[0].length() > 0 && word.equals(pw[0]) && wStart < 0) {
@@ -2095,13 +2110,23 @@ public class MainActivity extends Activity {
                         if (pw.length > 0 && word.equals(pw[pw.length - 1])) wEnd = o.optDouble("end");
                     }
                 }
+                // unknown words only count if they came right before the name (within 1.2 s, like "hey" or "okay");
+                // earlier chatter in a long stretch, and the request after the name, don't
+                for (int w = 0; w < words.length() && wStart >= 0; w++) {
+                    JSONObject o = words.getJSONObject(w);
+                    if (!"[unk]".equals(o.optString("word"))) continue;
+                    double st = o.optDouble("start");
+                    if (st < wStart && o.optDouble("end") > wStart - 1.2) { unk++; if (callStart < 0 || st < callStart) callStart = st; }
+                }
                 boolean said = false;
                 for (String p : phrases) {
                     String t = p.trim();
                     if (t.length() > 0 && (" " + text + " ").contains(" " + t + " ")) said = true;
                 }
                 // 1) the phrase, confidently, with at most one unknown word before it ("hey")
-                if (!said || wStart < 0 || unk > 1 || conf < this.wakeConf) continue;
+                if (!said || wStart < 0) continue;
+                if (unk > 1) { wakeMiss("other words right before the name (" + unk + ")", conf); continue; }
+                if (conf < this.wakeConf) { wakeMiss("not sure it was the name", conf); continue; }
                 int s0 = (int) Math.floor(wStart * 10);
                 int s1 = Math.max(s0 + 1, (int) Math.ceil((wEnd > 0 ? wEnd : wStart + 0.4) * 10));
                 // 2) quieter just before the name than during it
@@ -2110,10 +2135,10 @@ public class MainActivity extends Activity {
                     int nb = 0, nd = 0;
                     for (int c = s0 - 6; c < s0 - 1; c++) { before += lvl[c % lvl.length]; nb++; }
                     for (int c = s0; c < s1 && c < chunk; c++) { during += lvl[c % lvl.length]; nd++; }
-                    if (nb > 0 && nd > 0 && before / nb > (during / nd) * this.wakePause) continue;
+                    if (nb > 0 && nd > 0 && before / nb > (during / nd) * this.wakePause) { wakeMiss("room not quieter before the name", conf); continue; }
                 }
                 // 3) a wake call is short
-                if (wEnd > 0 && wEnd - wStart > 1.6) continue;
+                if (wEnd > 0 && wEnd - wStart > this.wakeMaxLen) { wakeMiss("call too long", conf); continue; }
                 // 4) already talking again? compare the last few chunks with how loud the name itself was
                 int e0 = Math.max(0, (int) Math.ceil((wEnd > 0 ? wEnd : wStart + 0.4) * 10));
                 double dSum = 0;
